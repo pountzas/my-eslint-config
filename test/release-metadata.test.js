@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { globSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -18,6 +19,9 @@ test("package.json is ready for semantic-release on npm", () => {
     "https://github.com/pountzas/my-eslint-config.git",
   );
   assert.deepEqual(pkg.files.sort(), ["LICENSE", "README.md", "src"].sort());
+  const shippedTests = globSync("src/**/*.test.js");
+  assert.equal(shippedTests.length, 0, "src must not ship package tests");
+  assert.ok(existsSync("test/factories.test.js"));
 });
 
 test(".releaserc.json targets main with npm and github plugins", () => {

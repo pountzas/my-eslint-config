@@ -6,14 +6,14 @@ import test from "node:test";
 
 import nextPlugin from "@next/eslint-plugin-next";
 
-import { createBoundariesConfig } from "./boundaries.js";
-import { createExpoAppConfig } from "./expo-app.js";
-import { createNextAppConfig } from "./next-app.js";
-import { createReactAppConfig } from "./react-app.js";
-import { MANDATORY_ERROR_RULES, ruleSeverity } from "./shared-rules.js";
+import { createBoundariesConfig } from "../src/boundaries.js";
+import { createExpoAppConfig } from "../src/expo-app.js";
+import { createNextAppConfig } from "../src/next-app.js";
+import { createReactAppConfig } from "../src/react-app.js";
+import { MANDATORY_ERROR_RULES, ruleSeverity } from "../src/shared-rules.js";
 
-const packageRoot = dirname(fileURLToPath(import.meta.url));
-const repoRoot = dirname(packageRoot);
+const testDir = dirname(fileURLToPath(import.meta.url));
+const repoRoot = dirname(testDir);
 const tsconfigRootDir = repoRoot;
 
 const MANDATORY_RULE_NAMES = Object.keys(MANDATORY_ERROR_RULES);
@@ -210,3 +210,73 @@ test("fixture lint: legal file passes, bad samples fail expected rules", async (
   );
 });
 
+
+
+/** @param {string} configFileName */
+async function eslintForFixtureConfig(configFileName) {
+  const { ESLint } = await import("eslint");
+  return new ESLint({
+    cwd: repoRoot,
+    overrideConfigFile: join(repoRoot, "fixtures", configFileName),
+  });
+}
+
+test("expo fixture lint: config loads and lints legal file", async () => {
+  const eslint = await eslintForFixtureConfig("eslint.config.expo.js");
+  const result = await eslint.lintFiles([join(repoRoot, "fixtures", "legal.tsx")]);
+  assert.equal(result[0]?.errorCount, 0, "expo legal fixture should pass");
+});
+
+test("next fixture lint: legal passes and bad link trips @next/next", async () => {
+  const eslint = await eslintForFixtureConfig("eslint.config.next.js");
+  const legal = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "next-legal.tsx"),
+  ]);
+  assert.equal(legal[0]?.errorCount, 0, "next legal fixture should pass");
+
+  const bad = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "bad-next-link.tsx"),
+  ]);
+  const messages = bad[0]?.messages ?? [];
+  assert.ok(
+    messages.some((message) => message.ruleId?.startsWith("@next/next/")),
+    "bad-next-link should violate an @next/next rule",
+  );
+});
+
+test("React.FC fixture is flagged", async () => {
+  const eslint = await eslintForFixtureConfig("eslint.config.js");
+  const result = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "bad-react-fc.tsx"),
+  ]);
+  const messages = result[0]?.messages ?? [];
+  assert.ok(
+    messages.some(
+      (message) =>
+        message.ruleId === "@typescript-eslint/no-restricted-types" ||
+        message.ruleId === "no-restricted-syntax",
+    ),
+    "bad-react-fc should violate React.FC ban",
+  );
+});
+
+test("test fixtures: explicit any relaxed and testing-library enforced", async () => {
+  const eslint = await eslintForFixtureConfig("eslint.config.js");
+  const relaxed = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "relaxed-explicit-any.test.tsx"),
+  ]);
+  assert.equal(
+    relaxed[0]?.errorCount,
+    0,
+    "relaxed-explicit-any.test.tsx should allow any",
+  );
+
+  const badTesting = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "bad-testing-library.test.tsx"),
+  ]);
+  const messages = badTesting[0]?.messages ?? [];
+  assert.ok(
+    messages.some((message) => message.ruleId?.startsWith("testing-library/")),
+    "bad-testing-library should violate testing-library rules",
+  );
+});
