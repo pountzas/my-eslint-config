@@ -2,6 +2,8 @@
 
 Shared ESLint flat configs for pountzas apps. This package is **@pountzas/eslint-config**.
 
+Rust Clippy, rustfmt, and cargo-deny copy-in templates are documented in [rust/README.md](./rust/README.md).
+
 ## Releases
 
 Versions are published to [npm](https://www.npmjs.com/package/@pountzas/eslint-config) by [semantic-release](https://semantic-release.gitbook.io/) when Conventional Commits land on `main`.
