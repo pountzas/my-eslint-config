@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+
+test("package.json is ready for semantic-release on npm", () => {
+  const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
+  assert.equal(pkg.version, "0.0.0-development");
+  assert.deepEqual(pkg.publishConfig, {
+    access: "public",
+    provenance: true,
+  });
+  assert.equal(
+    pkg.repository.url,
+    "https://github.com/pountzas/my-eslint-config.git",
+  );
+  assert.deepEqual(pkg.files.sort(), ["LICENSE", "README.md", "src"].sort());
+});
+
+test(".releaserc.json targets main with npm and github plugins", () => {
+  const config = JSON.parse(
+    readFileSync(join(repoRoot, ".releaserc.json"), "utf8"),
+  );
+  assert.deepEqual(config.branches, ["main"]);
+  const plugins = config.plugins.map((entry) =>
+    Array.isArray(entry) ? entry[0] : entry,
+  );
+  assert.ok(plugins.includes("@semantic-release/npm"));
+  assert.ok(plugins.includes("@semantic-release/github"));
+});
