@@ -1,0 +1,38 @@
+# cargo-deny template — copy to the consumer repo root or `.cargo/deny.toml`.
+# Discovery: https://embarkstudios.github.io/cargo-deny/checks/cfg.html
+# Generate a local starter: `cargo deny init`
+
+[graph]
+# Uncomment the triples this repo actually ships. Examples for pountzas apps:
+# x86_64-pc-windows-msvc — reach-Panel, PC-Temp
+# x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu — plix_tv server/Linux builds
+# x86_64-apple-darwin, aarch64-apple-darwin — plix_tv macOS builds
+#targets = [
+#    "x86_64-pc-windows-msvc",
+#    "x86_64-unknown-linux-gnu",
+#    "aarch64-unknown-linux-gnu",
+#    "x86_64-apple-darwin",
+#    "aarch64-apple-darwin",
+#]
+
+[advisories]
+ignore = []
+
+[licenses]
+# Run `cargo deny check licenses` in the consumer repo and keep only licenses
+# that appear in the dependency graph. Add exceptions with a one-line reason.
+allow = [
+    # "MIT",
+    # "Apache-2.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
