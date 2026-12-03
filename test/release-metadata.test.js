@@ -17,7 +17,7 @@ test("package.json is ready for semantic-release on npm", () => {
     `version must be 0.0.0-development or semver, got ${pkg.version}`,
   );
   assert.equal(pkg.peerDependencies.eslint, "^9.22.0 || ^10");
-  assert.equal(pkg.scripts.test, "node --test test/");
+  assert.equal(pkg.scripts.test, "node --test test/**/*.test.js");
   assert.ok(
     pkg.devDependencies["conventional-changelog-conventionalcommits"],
     "conventionalcommits preset parser must be installed",

@@ -37,7 +37,7 @@ All app factories use [`tseslint.configs.strictTypeChecked`](https://typescript-
 
 ## Factories
 
-Each factory returns an ESLint flat config array. Rules listed below are set to **`error`** in the factories (even when a recommended preset leaves them `warn` or off).
+The React, Next, and Expo factories return an ESLint flat config array. createBoundariesConfig() returns one object and must not be spread. Rules listed below are set to **`error`** in the factories (even when a recommended preset leaves them `warn` or off).
 
 ### `createReactAppConfig({ tsconfigRootDir, extraIgnores })`
 
@@ -69,7 +69,7 @@ Same test-file Testing Library config and the same **error-level** rules as the 
 
 ### `createBoundariesConfig({ files, elements, policies, entryPoints })`
 
-Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map.
+Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map.
 
 ## References
 

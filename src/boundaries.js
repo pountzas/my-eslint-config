@@ -17,7 +17,7 @@ export function createBoundariesConfig({
   entryPoints,
 }) {
   return {
-    files,
+    files: Array.isArray(files) ? files : [files],
     plugins: {
       boundaries: boundariesPlugin,
     },
@@ -29,14 +29,14 @@ export function createBoundariesConfig({
         "error",
         {
           default: "disallow",
-          policies,
+          rules: policies,
         },
       ],
       "boundaries/entry-point": [
         "error",
         {
           default: "disallow",
-          policies: entryPoints,
+          rules: entryPoints,
         },
       ],
     },

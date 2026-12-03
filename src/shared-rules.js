@@ -82,7 +82,7 @@ export const SHARED_TYPED_RULES = {
     },
     {
       selector:
-        "TSTypeReference > TSQualifiedName[right.name='FunctionComponent']",
+        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FunctionComponent']",
       message:
         "Use a plain function and a props type instead of React.FunctionComponent.",
     },
