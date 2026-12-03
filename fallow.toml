@@ -1,0 +1,2 @@
+ignorePatterns = ["fixtures/**"]
+ignoreDependencies = ["react"]

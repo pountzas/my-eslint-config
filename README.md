@@ -2,17 +2,28 @@
 
 Shared ESLint flat configs for pountzas apps. This package is **@pountzas/eslint-config**.
 
+Rust Clippy, rustfmt, and cargo-deny copy-in templates are documented in [rust/README.md](./rust/README.md).
+
+## Releases
+
+Versions are published to [npm](https://www.npmjs.com/package/@pountzas/eslint-config) by [semantic-release](https://semantic-release.gitbook.io/) when Conventional Commits land on `main`.
+
+| Commit / PR title prefix | Version bump |
+| --- | --- |
+| `feat:` | minor (first `feat:` on `main` publishes **1.0.0** from `0.0.0-development`) |
+| `fix:`, `perf:` | patch |
+| `feat!:`, `fix!:`, or `BREAKING CHANGE:` footer | major |
+| `chore:`, `docs:`, `ci:`, `test:` | no publish |
+
+Prefer **squash merge** so the PR title becomes the release commit, matching [pountzas/SVG-flags](https://github.com/pountzas/SVG-flags). Releases use npm **trusted publishing** (OIDC); the workflow does not store an `NPM_TOKEN`.
+
 ## Install
 
-Add the preset as a dependency (tag `v1.0.0`):
-
 ```json
-"@pountzas/eslint-config": "github:pountzas/my-eslint-config#v1.0.0"
+"@pountzas/eslint-config": "^1.0.0"
 ```
 
 Import a factory from the package in your `eslint.config.js` and pass repo-specific paths, ignores, and boundary maps.
-
-Rust Clippy, rustfmt, and cargo-deny copy-in templates are documented in [rust/README.md](./rust/README.md).
 
 ## React Compiler
 
@@ -20,13 +31,15 @@ The **React Compiler build plugin** is out of scope for this package. The ESLint
 
 Official preset source: [`reactHooks.configs.flat.recommended`](https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks/README.md) (not `recommended-latest`, not `reactHooks.configs.recommended.rules`). Background: [React Compiler 1.0](https://react.dev/blog/2025/10/07/react-compiler-1).
 
+If `React.FC` is not caught by `@typescript-eslint/no-restricted-types` alone, this preset also enables a `no-restricted-syntax` selector for namespaced `React.FC` / `FunctionComponent` types.
+
 ## Typed TypeScript
 
 All app factories use [`tseslint.configs.strictTypeChecked`](https://typescript-eslint.io/users/configs/) with `languageOptions.parserOptions.projectService: true`. See [typed linting](https://typescript-eslint.io/getting-started/typed-linting/).
 
 ## Factories
 
-Each factory returns an ESLint flat config array. Rules listed below are set to **`error`** in the factories (even when a recommended preset leaves them `warn` or off).
+The React, Next, and Expo factories return an ESLint flat config array. createBoundariesConfig() returns one object and must not be spread. Rules listed below are set to **`error`** in the factories (even when a recommended preset leaves them `warn` or off).
 
 ### `createReactAppConfig({ tsconfigRootDir, extraIgnores })`
 
@@ -58,7 +71,7 @@ Same test-file Testing Library config and the same **error-level** rules as the 
 
 ### `createBoundariesConfig({ files, elements, policies, entryPoints })`
 
-Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map.
+Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map.
 
 ## References
 

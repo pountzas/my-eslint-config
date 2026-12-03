@@ -1,0 +1,188 @@
+/**
+ * @typedef {import('eslint').Linter.Config} LinterConfig
+ */
+
+const DEFAULT_IGNORES = [
+  "node_modules/**",
+  "dist/**",
+  "coverage/**",
+  ".next/**",
+  ".expo/**",
+];
+
+export const TYPED_FILE_PATTERNS = ["**/*.{ts,tsx}"];
+
+const TEST_FILE_PATTERNS = [
+  "**/*.{test,spec}.{ts,tsx}",
+  "**/__tests__/**/*.{ts,tsx}",
+];
+
+/** @type {Record<string, import('eslint').Linter.RuleSeverity>} */
+export const MANDATORY_ERROR_RULES = {
+  "react-hooks/exhaustive-deps": "error",
+  "react-hooks/set-state-in-effect": "error",
+  "react-hooks/set-state-in-render": "error",
+  "react-hooks/refs": "error",
+  "react-hooks/static-components": "error",
+  "@typescript-eslint/no-explicit-any": "error",
+  "@typescript-eslint/no-non-null-assertion": "error",
+  "@typescript-eslint/switch-exhaustiveness-check": "error",
+  "@typescript-eslint/consistent-type-imports": [
+    "error",
+    { prefer: "type-imports" },
+  ],
+};
+
+export const SHARED_TYPED_RULES = {
+  ...MANDATORY_ERROR_RULES,
+  "@typescript-eslint/explicit-module-boundary-types": "off",
+  "@typescript-eslint/consistent-type-definitions": ["error", "type"],
+  "@typescript-eslint/restrict-template-expressions": [
+    "error",
+    { allowNumber: true, allowBoolean: true },
+  ],
+  "@typescript-eslint/no-misused-promises": [
+    "error",
+    { checksVoidReturn: { attributes: false } },
+  ],
+  "@typescript-eslint/no-empty-function": [
+    "error",
+    { allow: ["arrowFunctions", "methods", "private-constructors"] },
+  ],
+  "@typescript-eslint/no-unused-vars": [
+    "error",
+    {
+      argsIgnorePattern: "^_",
+      varsIgnorePattern: "^_",
+      caughtErrorsIgnorePattern: "^_",
+    },
+  ],
+  "@typescript-eslint/no-restricted-types": [
+    "error",
+    {
+      types: {
+        "React.FC": {
+          message:
+            "Use a plain function and a props type instead of React.FC.",
+        },
+        "React.FunctionComponent": {
+          message:
+            "Use a plain function and a props type instead of React.FunctionComponent.",
+        },
+      },
+    },
+  ],
+  "no-restricted-syntax": [
+    "error",
+    {
+      selector:
+        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FC']",
+      message:
+        "Use a plain function and a props type instead of React.FC.",
+    },
+    {
+      selector:
+        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FunctionComponent']",
+      message:
+        "Use a plain function and a props type instead of React.FunctionComponent.",
+    },
+  ],
+};
+
+/** @type {Record<string, import('eslint').Linter.RuleEntry>} */
+const TEST_RELAXATION_RULES = {
+  "@typescript-eslint/no-explicit-any": "off",
+  "@typescript-eslint/no-unsafe-assignment": "off",
+  "@typescript-eslint/no-unsafe-member-access": "off",
+  "@typescript-eslint/no-unsafe-call": "off",
+  "@typescript-eslint/no-unsafe-return": "off",
+  "@typescript-eslint/no-unsafe-argument": "off",
+  "@typescript-eslint/require-await": "off",
+};
+
+/**
+ * @param {LinterConfig | LinterConfig[] | undefined} configs
+ * @returns {Record<string, import('eslint').Linter.RuleEntry>}
+ */
+export function collectRules(configs) {
+  const list = normalizeConfigList(configs);
+  /** @type {Record<string, import('eslint').Linter.RuleEntry>} */
+  const merged = {};
+  for (const entry of list) {
+    if (entry.rules) {
+      Object.assign(merged, entry.rules);
+    }
+  }
+  return merged;
+}
+
+/**
+ * @param {Record<string, import('eslint').Linter.RuleEntry>} rules
+ * @param {string} name
+ * @returns {string | undefined}
+ */
+export function ruleSeverity(rules, name) {
+  const value = rules[name];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  if (Array.isArray(value) && typeof value[0] === "string") {
+    return value[0];
+  }
+  return undefined;
+}
+
+/**
+ * @param {LinterConfig | LinterConfig[] | undefined} configs
+ * @returns {LinterConfig[]}
+ */
+function normalizeConfigList(configs) {
+  if (!configs) {
+    return [];
+  }
+  return Array.isArray(configs) ? configs : [configs];
+}
+
+/**
+ * @param {string} tsconfigRootDir
+ * @param {string[]} [extraIgnores]
+ */
+export function createBaseIgnores(extraIgnores = []) {
+  return [...DEFAULT_IGNORES, ...extraIgnores];
+}
+
+/**
+ * @param {string} tsconfigRootDir
+ * @returns {LinterConfig}
+ */
+export function createTypedLanguageOptions(tsconfigRootDir) {
+  return {
+    languageOptions: {
+      ecmaVersion: 2020,
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir,
+      },
+    },
+    settings: {
+      react: {
+        version: "detect",
+      },
+    },
+  };
+}
+
+/**
+ * @returns {LinterConfig}
+ */
+export function createTestFilesBlock(testingLibraryFlatReact) {
+  return {
+    files: TEST_FILE_PATTERNS,
+    extends: [testingLibraryFlatReact],
+    rules: TEST_RELAXATION_RULES,
+  };
+}
+

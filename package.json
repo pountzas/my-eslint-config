@@ -1,0 +1,60 @@
+{
+  "name": "@pountzas/eslint-config",
+  "version": "0.0.0-development",
+  "description": "Shared flat ESLint preset for React, Next.js, and Expo apps",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./react-app": "./src/react-app.js",
+    "./next-app": "./src/next-app.js",
+    "./expo-app": "./src/expo-app.js",
+    "./boundaries": "./src/boundaries.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test test/**/*.test.js"
+  },
+  "peerDependencies": {
+    "eslint": "^9.22.0 || ^10",
+    "typescript": ">=5"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.1",
+    "@next/eslint-plugin-next": "^16.0.5",
+    "eslint-config-expo": "^10.0.0",
+    "eslint-plugin-boundaries": "^5.0.1",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "eslint-plugin-testing-library": "^7.13.5",
+    "globals": "^16.5.0",
+    "typescript-eslint": "^8.48.0"
+  },
+  "devDependencies": {
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "conventional-changelog-conventionalcommits": "^8.0.0",
+    "eslint": "^9.39.1",
+    "react": "^19.3.1",
+    "semantic-release": "^25.0.9",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pountzas/my-eslint-config.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
