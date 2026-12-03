@@ -1,0 +1,46 @@
+# Copy the block that matches your crate layout. Snippet only — not a full manifest.
+#
+# Package `[lints]` and levels: https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section
+# Workspace inheritance: https://doc.rust-lang.org/cargo/reference/workspaces.html#the-lints-table
+
+# --- Package crate, or a workspace member that does not inherit ---
+
+[lints.rust]
+# Leave `unsafe_code` at the default. These apps use Windows FFI and a few other
+# unsafe blocks. Do not `forbid` or `deny` it from the template.
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+# Cherry-pick from `restriction`. Do not enable the `restriction` group.
+# Clippy warns if it sees `#![warn(clippy::restriction)]`, and some lints in
+# that group contradict each other. Source: https://doc.rust-lang.org/clippy/usage.html
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+# --- Workspace root: same Clippy keys under [workspace.lints], then in every member ---
+
+# [workspace.lints.rust]
+# (same intent as [lints.rust] above — usually omit unless you centralize rustc lints)
+
+# [workspace.lints.clippy]
+# all = { level = "deny", priority = -1 }
+# pedantic = { level = "deny", priority = -1 }
+# unwrap_used = "deny"
+# expect_used = "deny"
+# panic = "deny"
+# print_stdout = "deny"
+# print_stderr = "deny"
+# dbg_macro = "deny"
+# todo = "deny"
+# unimplemented = "deny"
+
+# crates/foo/Cargo.toml
+# [lints]
+# workspace = true
