@@ -12,7 +12,35 @@ import {
   SHARED_TYPED_RULES,
 } from "./shared-rules.js";
 
-const expoConfigs = Array.isArray(expo) ? expo : [expo];
+/**
+ * eslint-config-expo bundles react-hooks v5; strip it so v7 flat.recommended can register.
+ * @param {import('eslint').Linter.Config} entry
+ */
+function withoutBundledReactHooks(entry) {
+  if (!entry || typeof entry !== "object") {
+    return entry;
+  }
+  const stripped = { ...entry };
+  if (stripped.plugins) {
+    const plugins = { ...stripped.plugins };
+    delete plugins["react-hooks"];
+    stripped.plugins = Object.keys(plugins).length > 0 ? plugins : undefined;
+  }
+  if (stripped.rules) {
+    const rules = { ...stripped.rules };
+    for (const ruleId of Object.keys(rules)) {
+      if (ruleId.startsWith("react-hooks/")) {
+        delete rules[ruleId];
+      }
+    }
+    stripped.rules = Object.keys(rules).length > 0 ? rules : undefined;
+  }
+  return stripped;
+}
+
+const expoConfigs = (Array.isArray(expo) ? expo : [expo]).map(
+  withoutBundledReactHooks,
+);
 
 /**
  * Flat ESLint preset for Expo apps.
@@ -38,3 +66,4 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
     createTestFilesBlock(testingLibrary.configs["flat/react"]),
   );
 }
+
