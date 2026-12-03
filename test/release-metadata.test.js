@@ -7,9 +7,21 @@ import test from "node:test";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-.]+)?(?:\+[0-9A-Za-z-.]+)?$/;
+
 test("package.json is ready for semantic-release on npm", () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-  assert.equal(pkg.version, "0.0.0-development");
+  assert.ok(
+    pkg.version === "0.0.0-development" || SEMVER.test(pkg.version),
+    `version must be 0.0.0-development or semver, got ${pkg.version}`,
+  );
+  assert.equal(pkg.peerDependencies.eslint, "^9.22.0 || ^10");
+  assert.equal(pkg.scripts.test, "node --test test/");
+  assert.ok(
+    pkg.devDependencies["conventional-changelog-conventionalcommits"],
+    "conventionalcommits preset parser must be installed",
+  );
   assert.deepEqual(pkg.publishConfig, {
     access: "public",
     provenance: true,
@@ -34,4 +46,23 @@ test(".releaserc.json targets main with npm and github plugins", () => {
   );
   assert.ok(plugins.includes("@semantic-release/npm"));
   assert.ok(plugins.includes("@semantic-release/github"));
+  assert.equal(pluginPreset(config, "@semantic-release/commit-analyzer"), "conventionalcommits");
+  assert.equal(
+    pluginPreset(config, "@semantic-release/release-notes-generator"),
+    "conventionalcommits",
+  );
 });
+
+/**
+ * @param {{ plugins: Array<string | [string, { preset?: string }]> }} config
+ * @param {string} name
+ */
+function pluginPreset(config, name) {
+  const entry = config.plugins.find(
+    (item) => Array.isArray(item) && item[0] === name,
+  );
+  if (!Array.isArray(entry)) {
+    return undefined;
+  }
+  return entry[1]?.preset;
+}

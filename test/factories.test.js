@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ESLint } from "eslint";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -167,6 +168,47 @@ test("createBoundariesConfig wires boundaries plugin", () => {
   assert.ok(block.rules?.["boundaries/entry-point"]);
 });
 
+/**
+ * @param {string | string[]} files
+ */
+async function lintBoundaries(files) {
+  const block = createBoundariesConfig({
+    files,
+    elements: [{ type: "pkg", pattern: "package.json" }],
+    policies: [{ from: "pkg", allow: ["pkg"] }],
+    entryPoints: [{ target: "pkg", allow: "package.json" }],
+  });
+  assert.equal(Array.isArray(block), false);
+  const eslint = new ESLint({
+    cwd: repoRoot,
+    overrideConfigFile: true,
+    overrideConfig: [block],
+  });
+  let thrown = "";
+  try {
+    await eslint.lintFiles([join(repoRoot, "package.json")]);
+  } catch (error) {
+    thrown = error instanceof Error ? error.message : String(error);
+  }
+  assert.equal(thrown, "");
+}
+
+test("ESLint loads a boundaries block", async () => {
+  await lintBoundaries(["package.json"]);
+});
+
+test("ESLint loads a boundaries block when files is a string", async () => {
+  await lintBoundaries("package.json");
+});
+
+test("README says createBoundariesConfig returns one object", () => {
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  assert.match(
+    readme,
+    /createBoundariesConfig\(\) returns one object and must not be spread/,
+  );
+});
+
 test("test files receive testing-library flat/react config", () => {
   const configs = createReactAppConfig({ tsconfigRootDir });
   const rules = collectTestFileRules(configs);
@@ -213,8 +255,7 @@ test("fixture lint: legal file passes, bad samples fail expected rules", async (
 
 
 /** @param {string} configFileName */
-async function eslintForFixtureConfig(configFileName) {
-  const { ESLint } = await import("eslint");
+function eslintForFixtureConfig(configFileName) {
   return new ESLint({
     cwd: repoRoot,
     overrideConfigFile: join(repoRoot, "fixtures", configFileName),
@@ -242,6 +283,30 @@ test("next fixture lint: legal passes and bad link trips @next/next", async () =
     messages.some((message) => message.ruleId?.startsWith("@next/next/")),
     "bad-next-link should violate an @next/next rule",
   );
+});
+
+test("React.FunctionComponent is flagged and other namespaces are not", async () => {
+  const eslint = eslintForFixtureConfig("eslint.config.js");
+  const banned = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "bad-react-function-component.tsx"),
+  ]);
+  const bannedMessages = banned[0]?.messages ?? [];
+  assert.ok(
+    bannedMessages.some(
+      (message) =>
+        message.ruleId === "no-restricted-syntax" ||
+        message.ruleId === "@typescript-eslint/no-restricted-types",
+    ),
+    "React.FunctionComponent should be banned",
+  );
+
+  const other = await eslint.lintFiles([
+    join(repoRoot, "fixtures", "ok-other-function-component.tsx"),
+  ]);
+  const syntax = (other[0]?.messages ?? []).filter(
+    (message) => message.ruleId === "no-restricted-syntax",
+  );
+  assert.equal(syntax.length, 0);
 });
 
 test("React.FC fixture is flagged", async () => {
