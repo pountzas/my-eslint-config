@@ -77,11 +77,11 @@ Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/esl
 
 When the same agent mistake shows up often enough to encode in this package, add enforcement here using the steps below. Each error message must tell the author what to do instead (same style as the `React.FC` bans in `src/shared-rules.js`, where `@typescript-eslint/no-restricted-types` and `no-restricted-syntax` both say to use a plain function and a props type).
 
-1. **Prefer an existing plugin rule** already in the stack. Turn it on at **`error`** in `SHARED_TYPED_RULES` or `MANDATORY_ERROR_RULES` in `src/shared-rules.js` when it should apply to every app factory.
+1. **Prefer an existing plugin rule** already in the stack. Turn it on at **`error`** in `SHARED_TYPED_RULES` or `MANDATORY_ERROR_RULES` in `src/shared-rules.js` when it should apply to every app factory. Do that only when every factory that should enforce the rule already registers the plugin. `react-refresh` is registered in `src/react-app.js` and not in the Next or Expo factories, so a `react-refresh/*` rule has to be registered on each factory that uses it.
 2. **If no plugin rule fits**, add a `no-restricted-imports` or `no-restricted-syntax` entry with an instruction-style `message` (again, follow the `React.FC` entries in `shared-rules.js`).
 3. **If neither restriction can express the pattern**, add a small custom rule in this package and register it only on the factories that should enforce it.
 
-**Fixtures:** every new rule ships with a **bad** fixture that must fail on that `ruleId` and a **good** fixture that must pass. Wire them in the table-driven runner from issue #8 once that lands; until then, extend `test/factories.test.js` and the existing files under `fixtures/`.
+**Fixtures:** every new rule ships with a **bad** fixture that must fail on that `ruleId` and a **good** fixture that must pass. Add the files under `fixtures/` and one row in `FIXTURE_LINT_CASES` in `test/fixture-lint-runner.js`. `test/fixtures.test.js` runs that table. Do not add a one-off fixture test in `test/factories.test.js`.
 
 **Publishing rule work:** use `feat:` on every commit that should publish a **minor** from `main`. Commits prefixed with `docs:`, `test:`, `chore:`, or `ci:` do **not** publish (see the Releases table above). Merge rule PRs with **`--merge`**, not squash—semantic-release reads **every** commit on `main`, not only the PR title.
 
