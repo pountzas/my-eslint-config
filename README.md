@@ -15,7 +15,7 @@ Versions are published to [npm](https://www.npmjs.com/package/@pountzas/eslint-c
 | `feat!:`, `fix!:`, or `BREAKING CHANGE:` footer | major |
 | `chore:`, `docs:`, `ci:`, `test:` | no publish |
 
-Prefer **squash merge** so the PR title becomes the release commit, matching [pountzas/SVG-flags](https://github.com/pountzas/SVG-flags). Releases use npm **trusted publishing** (OIDC); the workflow does not store an `NPM_TOKEN`.
+Prefer **squash merge** so the PR title becomes the release commit, matching [pountzas/SVG-flags](https://github.com/pountzas/SVG-flags). **Exception:** ESLint rule PRs use `--merge` so every `feat:` commit on `main` counts for semantic-release (see [Adding a rule](#adding-a-rule)). Releases use npm **trusted publishing** (OIDC); the workflow does not store an `NPM_TOKEN`.
 
 ## Install
 
