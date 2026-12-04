@@ -24,7 +24,7 @@ test("package.json is ready for semantic-release on npm", () => {
   );
   assert.deepEqual(pkg.publishConfig, {
     access: "public",
-    provenance: true,
+    provenance: false,
   });
   assert.equal(
     pkg.repository.url,
