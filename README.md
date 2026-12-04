@@ -73,6 +73,20 @@ Same test-file Testing Library config and the same **error-level** rules as the 
 
 Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map.
 
+## Adding a rule
+
+When the same agent mistake shows up often enough to encode in this package, add enforcement here using the steps below. Each error message must tell the author what to do instead (same style as the `React.FC` bans in `src/shared-rules.js`, where `@typescript-eslint/no-restricted-types` and `no-restricted-syntax` both say to use a plain function and a props type).
+
+1. **Prefer an existing plugin rule** already in the stack. Turn it on at **`error`** in `SHARED_TYPED_RULES` or `MANDATORY_ERROR_RULES` in `src/shared-rules.js` when it should apply to every app factory.
+2. **If no plugin rule fits**, add a `no-restricted-imports` or `no-restricted-syntax` entry with an instruction-style `message` (again, follow the `React.FC` entries in `shared-rules.js`).
+3. **If neither restriction can express the pattern**, add a small custom rule in this package and register it only on the factories that should enforce it.
+
+**Fixtures:** every new rule ships with a **bad** fixture that must fail on that `ruleId` and a **good** fixture that must pass. Wire them in the table-driven runner from issue #8 once that lands; until then, extend `test/factories.test.js` and the existing files under `fixtures/`.
+
+**Publishing rule work:** use `feat:` on every commit that should publish a **minor** from `main`. Commits prefixed with `docs:`, `test:`, `chore:`, or `ci:` do **not** publish (see the Releases table above). Merge rule PRs with **`--merge`**, not squash—semantic-release reads **every** commit on `main`, not only the PR title.
+
+**Outside this package:** patterns no ESLint rule can catch belong in the affected app’s `AGENTS.md`, not here. Gaps in skills or workflow are tracked separately and updated in the matching skill; that is not part of a rule PR. After a rule is on `main` and published, the triage note for that pattern is marked done and linked to the rule PR—Issue Writer handles that follow-up, not this repo.
+
 ## References
 
 | Topic | Source |
