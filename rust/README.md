@@ -33,6 +33,39 @@ Templates target these pountzas Rust apps:
 
 Each consumer issue copies these files, merges `[lints]` into the right `Cargo.toml`(s), places `clippy.toml`, `rustfmt.toml`, and `deny.toml` at the repo root (or `.cargo/` for deny), wires `ci-snippets.md` into CI, then fixes every lint violation.
 
+## Sync
+
+Cargo cannot inherit `[lints]` across repositories, and `rust/` is not published in the npm tarball. After the three apps have completed first adoption ([reach-Panel #439](https://github.com/pountzas/reach-Panel/issues/439), [PC-Temp #107](https://github.com/pountzas/PC-Temp/issues/107), [plix_tv #217](https://github.com/pountzas/plix_tv/issues/217)), copy template updates from this repo with the local script.
+
+Consumer paths and manifest layout live in [`consumers.json`](consumers.json). Each adopted `Cargo.toml` keeps the shared lint tables inside a marked block only:
+
+```toml
+# BEGIN pountzas-shared-rust-lints
+# Copied from pountzas/my-eslint-config rust/lints.Cargo.toml. App-specific
+# [lints] keys go outside this block.
+[lints.rust]
+# ...
+
+[lints.clippy]
+# ...
+# END pountzas-shared-rust-lints
+```
+
+Workspace roots use `[workspace.lints.rust]` and `[workspace.lints.clippy]` inside the same markers. App-specific `[lints]` keys stay outside the block. The script merges `clippy.toml` and `rustfmt.toml` keys from the template, keeps extra app keys, and updates `deny.toml` without overwriting `[licenses].allow`, `[graph].targets`, or `[advisories].ignore`. It does not copy `ci-snippets.md` or this README into apps.
+
+**When a PR that touches `rust/` merges into `main`**, run on a machine with an existing `gh` login. The script discovers local checkouts only under `~/github`, `~/src`, `~/projects`, or `~/code`, using each repository's directory name (`reach-Panel`, `PC-Temp`, `plix_tv`). [`consumers.json`](consumers.json) does not configure checkout paths, and the CLI has no path override. Clones elsewhere show `skip: no local checkout`.
+
+```bash
+python3 scripts/sync_rust_templates.py --dry-run
+python3 scripts/sync_rust_templates.py --open-pr
+```
+
+Write mode requires a clean consumer working tree; the script stages only the planned template files.
+
+`--dry-run` prints `same` or `differ` per repo. `--open-pr` opens one PR per consumer on that app's `dev` branch when templates differ; it does not fix new Clippy or rustfmt violations (that is a separate Windows session on the sync branch). If a repo is still missing the marked block, the script prints the first-adoption issue and skips that repo.
+
+Write mode and `--open-pr` require `gh auth status` to succeed. The script does not read credential files or print tokens.
+
 ## Agent checklist
 
 1. Copy the file set; do not add a shared `rust-toolchain.toml` here — each app pins its toolchain in CI.

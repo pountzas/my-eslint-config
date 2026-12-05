@@ -1,0 +1,19 @@
+[graph]
+targets = [
+    { triple = "wasm32-unknown-unknown", features = ["atomics"] },
+]
+
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2026-0001", reason = "tracked separately" },
+]
+
+[licenses]
+allow = ["MIT"]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"

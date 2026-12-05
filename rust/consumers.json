@@ -1,0 +1,49 @@
+{
+  "consumers": [
+    {
+      "repo": "pountzas/reach-Panel",
+      "pr_base": "dev",
+      "first_adoption_issue": 439,
+      "config_dir": "src-tauri",
+      "manifests": [
+        {
+          "path": "src-tauri/Cargo.toml",
+          "lints_kind": "package"
+        }
+      ]
+    },
+    {
+      "repo": "pountzas/PC-Temp",
+      "pr_base": "dev",
+      "first_adoption_issue": 107,
+      "config_dir": "src-tauri",
+      "manifests": [
+        {
+          "path": "src-tauri/Cargo.toml",
+          "lints_kind": "package"
+        }
+      ]
+    },
+    {
+      "repo": "pountzas/plix_tv",
+      "pr_base": "dev",
+      "first_adoption_issue": 217,
+      "config_dir": "",
+      "manifests": [
+        {
+          "path": "Cargo.toml",
+          "lints_kind": "workspace"
+        },
+        {
+          "path": "apps/desktop/src-tauri/Cargo.toml",
+          "lints_kind": "package"
+        }
+      ],
+      "workspace_members_lints_workspace": [
+        "crates/media-core/Cargo.toml",
+        "crates/media-db/Cargo.toml",
+        "crates/media-server/Cargo.toml"
+      ]
+    }
+  ]
+}
