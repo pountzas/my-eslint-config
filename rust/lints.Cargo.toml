@@ -44,3 +44,17 @@ unimplemented = "deny"
 # crates/foo/Cargo.toml
 # [lints]
 # workspace = true
+
+# Marked block the sync script manages in consumer Cargo.toml files:
+#
+# # BEGIN pountzas-shared-rust-lints
+# # Copied from pountzas/my-eslint-config rust/lints.Cargo.toml. App-specific
+# # [lints] keys go outside this block.
+# [lints.rust]
+# ...
+# [lints.clippy]
+# ...
+# # END pountzas-shared-rust-lints
+#
+# Workspace roots use [workspace.lints.rust] / [workspace.lints.clippy] inside
+# the same markers. See rust/README.md (Sync).
