@@ -71,7 +71,7 @@ Same test-file Testing Library config and the same **error-level** rules as the 
 
 ### `createBoundariesConfig({ files, elements, policies, entryPoints })`
 
-Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map.
+Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map. Internally both rule blocks run on the non-deprecated `boundaries/dependencies` rule (the rule IDs stay `boundaries/element-types` and `boundaries/entry-point`, so existing `eslint-disable` comments keep working), so linting prints no eslint-plugin-boundaries v7 deprecation warnings.
 
 ## References
 
