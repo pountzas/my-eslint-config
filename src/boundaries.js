@@ -29,14 +29,14 @@ export function createBoundariesConfig({
         "error",
         {
           default: "disallow",
-          rules: policies,
+          policies,
         },
       ],
       "boundaries/entry-point": [
         "error",
         {
           default: "disallow",
-          rules: entryPoints,
+          policies: entryPoints,
         },
       ],
     },
