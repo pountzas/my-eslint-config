@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const MIN_HANDLEBARS = [4, 7, 10];
+
+function parse(version) {
+  return version.split("-")[0].split(".").map(Number);
+}
+
+function isAtLeast(version, minimum) {
+  const parts = parse(version);
+  for (let i = 0; i < minimum.length; i += 1) {
+    if (parts[i] !== minimum[i]) return parts[i] > minimum[i];
+  }
+  return true;
+}
+
+test("shipped dependency tree has no handlebars older than 4.7.10", () => {
+  const lock = JSON.parse(
+    readFileSync(join(repoRoot, "package-lock.json"), "utf8"),
+  );
+  const shipped = Object.entries(lock.packages).filter(
+    ([path, entry]) =>
+      path.endsWith("node_modules/handlebars") && !entry.dev,
+  );
+  assert.ok(shipped.length > 0, "handlebars is expected in the shipped tree");
+  for (const [path, entry] of shipped) {
+    assert.ok(
+      isAtLeast(entry.version, MIN_HANDLEBARS),
+      `${path} resolves ${entry.version}, needs >=4.7.10 (GHSA-3mfm-83xf-c92r)`,
+    );
+  }
+});
+
+test("whole lockfile resolves handlebars >=4.7.10, dev tools included", () => {
+  const lock = JSON.parse(
+    readFileSync(join(repoRoot, "package-lock.json"), "utf8"),
+  );
+  for (const [path, entry] of Object.entries(lock.packages)) {
+    if (!path.endsWith("node_modules/handlebars")) continue;
+    assert.ok(
+      isAtLeast(entry.version, MIN_HANDLEBARS),
+      `${path} resolves ${entry.version}, needs >=4.7.10`,
+    );
+  }
+});
+
+test("eslint-plugin-boundaries range cannot resolve a handlebars-vulnerable release", () => {
+  const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
+  const range = pkg.dependencies["eslint-plugin-boundaries"];
+  const major = Number(/\d+/.exec(range)[0]);
+  assert.ok(major >= 7, `range ${range} must start at major 7 or newer`);
+});
+
+test("boundaries helper still reports violations on the bumped plugin", async () => {
+  const { ESLint } = await import("eslint");
+  const { createBoundariesConfig } = await import("../src/boundaries.js");
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "boundaries-"));
+  const write = (rel, text) => {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  };
+  write("src/features/a/index.js", "export const a = 1;\n");
+  write("src/features/a/internal.js", "export const i = 1;\n");
+  write(
+    "src/features/b/index.js",
+    'import { i } from "../a/internal.js";\nexport const b = i;\n',
+  );
+  write("src/shared/s.js", "export const s = 1;\n");
+  write(
+    "src/shared/bad.js",
+    'import { b } from "../features/b/index.js";\nexport const y = b;\n',
+  );
+  const block = createBoundariesConfig({
+    files: ["src/**/*.js"],
+    elements: [
+      { type: "feature", pattern: "src/features/*", capture: ["name"] },
+      { type: "shared", pattern: "src/shared" },
+    ],
+    policies: [
+      { from: "feature", allow: ["shared", "feature"] },
+      { from: "shared", allow: ["shared"] },
+    ],
+    entryPoints: [{ target: "feature", allow: "index.js" }],
+  });
+  const eslint = new ESLint({
+    cwd: dir,
+    overrideConfigFile: true,
+    overrideConfig: [
+      { files: ["**/*.js"], languageOptions: { sourceType: "module" } },
+      block,
+    ],
+  });
+  const results = await eslint.lintFiles(["src"]);
+  const byFile = (suffix) =>
+    results
+      .filter((r) => r.filePath.endsWith(suffix))
+      .flatMap((r) => r.messages.map((m) => m.ruleId));
+  assert.ok(byFile("features/b/index.js").includes("boundaries/entry-point"));
+  assert.ok(byFile("shared/bad.js").includes("boundaries/element-types"));
+  assert.deepEqual(byFile("features/a/index.js"), []);
+});
