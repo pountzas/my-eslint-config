@@ -5,8 +5,10 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -16,14 +18,21 @@ from sync_rust_templates import (
     MARKER_BEGIN,
     MARKER_END,
     ConsumerSyncPlan,
+    DirtyWorktreeError,
     apply_consumer_sync,
+    assert_worktree_clean,
     build_marked_lints_block,
     compare_consumer,
+    first_adoption_issue_url,
+    format_toml_value,
     has_marked_lints_block,
     load_consumers,
     merge_deny_toml,
     merge_flat_toml,
     plan_consumer_sync,
+    plan_workspace_member_lints,
+    resume_consumer_pr_if_needed,
+    stage_planned_files,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +59,14 @@ class MarkedLintsBlockTests(unittest.TestCase):
         self.assertIn("[workspace.lints.rust]", block)
         self.assertIn("[workspace.lints.clippy]", block)
         self.assertNotIn("\n[lints.clippy]", block)
+
+    def test_build_workspace_block_from_real_template_keeps_clippy_keys(self) -> None:
+        block = build_marked_lints_block(
+            ROOT / "rust" / "lints.Cargo.toml", lints_kind="workspace"
+        )
+        self.assertIn("[workspace.lints.clippy]", block)
+        self.assertIn("unwrap_used", block)
+        self.assertIn("pedantic", block)
 
     def test_has_marked_lints_block(self) -> None:
         adopted = (TESTDATA / "adopted-with-extra-lint" / "Cargo.toml").read_text(
@@ -110,6 +127,30 @@ class MergeTomlTests(unittest.TestCase):
         self.assertNotIn("TEMPLATE-LICENSE", merged_text)
         self.assertIn("multiple-versions = \"deny\"", merged_text)
 
+    def test_merge_deny_keeps_consumer_only_policy_keys(self) -> None:
+        consumer_path = TESTDATA / "deny-consumer-only-policy" / "deny.toml"
+        template_path = FIXTURE_TEMPLATES / "deny.toml"
+        merged_text, _ = merge_deny_toml(consumer_path, template_path)
+        self.assertIn("openssl-sys", merged_text)
+        self.assertIn('targets = ["x86_64-pc-windows-msvc"]', merged_text)
+
+    def test_merge_deny_serializes_table_valued_entries(self) -> None:
+        consumer_path = TESTDATA / "deny-table-values" / "deny.toml"
+        template_path = FIXTURE_TEMPLATES / "deny.toml"
+        merged_text, _ = merge_deny_toml(consumer_path, template_path)
+        self.assertIn('triple = "wasm32-unknown-unknown"', merged_text)
+        self.assertIn("atomics", merged_text)
+        self.assertIn('id = "RUSTSEC-2026-0001"', merged_text)
+
+    def test_format_toml_value_serializes_inline_tables(self) -> None:
+        formatted = format_toml_value(
+            {"triple": "wasm32-unknown-unknown", "features": ["atomics"]}
+        )
+        self.assertEqual(
+            formatted,
+            '{triple = "wasm32-unknown-unknown", features = ["atomics"]}',
+        )
+
 
 class ConsumerSyncTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -151,6 +192,10 @@ class ConsumerSyncTests(unittest.TestCase):
         )
         self.assertEqual(plan.status, "differ")
 
+    def test_adopted_fixture_cargo_manifest_is_valid_toml(self) -> None:
+        cargo_path = TESTDATA / "adopted-with-extra-lint" / "Cargo.toml"
+        tomllib.loads(cargo_path.read_text(encoding="utf-8"))
+
     def test_apply_keeps_app_specific_lint_and_updates_shared_block(self) -> None:
         self._copy_fixture("adopted-with-extra-lint")
         plan = plan_consumer_sync(
@@ -168,6 +213,28 @@ class ConsumerSyncTests(unittest.TestCase):
         clippy = (self.consumer_root / "clippy.toml").read_text(encoding="utf-8")
         self.assertIn("app-extra-allow", clippy)
         self.assertIn("new-template-key", clippy)
+        tomllib.loads((self.consumer_root / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(
+            tomllib.loads((self.consumer_root / "Cargo.toml").read_text(encoding="utf-8"))[
+                "lints"
+            ]["clippy"]["app_specific_lint"],
+            "warn",
+        )
+
+    def test_plan_waiting_message_uses_issues_path(self) -> None:
+        self._copy_fixture("not-adopted")
+        report = compare_consumer(
+            consumer_root=self.consumer_root,
+            config_dir="",
+            template_dir=FIXTURE_TEMPLATES,
+            manifests=[{"path": "Cargo.toml", "lints_kind": "package"}],
+            first_adoption_issue=439,
+            repo="pountzas/reach-Panel",
+        )
+        self.assertEqual(
+            report["messages"][0],
+            first_adoption_issue_url("pountzas/reach-Panel", 439),
+        )
 
     def test_dry_run_does_not_write_files(self) -> None:
         self._copy_fixture("adopted-with-extra-lint")
@@ -238,6 +305,103 @@ class ConsumersJsonTests(unittest.TestCase):
         for repo in ("pountzas/reach-Panel", "pountzas/PC-Temp"):
             entry = next(c for c in consumers if c["repo"] == repo)
             self.assertEqual(entry["config_dir"], "src-tauri")
+
+
+class WorkspaceMemberLintsTests(unittest.TestCase):
+    def test_adds_workspace_inheritance_to_clean_member(self) -> None:
+        before = (TESTDATA / "workspace-member-clean" / "Cargo.toml").read_text(
+            encoding="utf-8"
+        )
+        after, changed, conflict = plan_workspace_member_lints(before)
+        self.assertTrue(changed)
+        self.assertIsNone(conflict)
+        self.assertIn("[lints]", after)
+        self.assertIn("workspace = true", after)
+        self.assertEqual(after.count("[lints]"), 1)
+
+    def test_reports_conflict_when_member_has_local_lints(self) -> None:
+        before = (TESTDATA / "workspace-member-local-lints" / "Cargo.toml").read_text(
+            encoding="utf-8"
+        )
+        after, changed, conflict = plan_workspace_member_lints(before)
+        self.assertFalse(changed)
+        self.assertIsNotNone(conflict)
+        self.assertEqual(after, before)
+
+
+class GitSafetyTests(unittest.TestCase):
+    def test_assert_worktree_clean_raises_on_dirty_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess_completed = mock.Mock(returncode=0, stdout=" M noise.txt\n")
+            with mock.patch("sync_rust_templates.subprocess.run", return_value=subprocess_completed):
+                with self.assertRaises(DirtyWorktreeError):
+                    assert_worktree_clean(root)
+
+    def test_stage_planned_files_adds_only_listed_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            calls: list[list[str]] = []
+
+            def fake_run(cmd: list[str], **kwargs: object) -> mock.Mock:
+                calls.append(cmd)
+                return mock.Mock(returncode=0)
+
+            with mock.patch("sync_rust_templates.subprocess.run", side_effect=fake_run):
+                stage_planned_files(root, ["Cargo.toml", "deny.toml"])
+            self.assertEqual(calls, [["git", "add", "--", "Cargo.toml", "deny.toml"]])
+
+
+class OpenPrFlowTests(unittest.TestCase):
+    def test_open_consumer_pr_rebuilds_plan_after_checkout(self) -> None:
+        from sync_rust_templates import _open_consumer_pr
+
+        consumer_root = TESTDATA / "adopted-with-extra-lint"
+        entry = {
+            "repo": "pountzas/reach-Panel",
+            "pr_base": "dev",
+            "config_dir": "",
+            "manifests": [{"path": "Cargo.toml", "lints_kind": "package"}],
+            "first_adoption_issue": 439,
+        }
+        plan_calls: list[Path] = []
+
+        def fake_plan_consumer_sync(*, consumer_root: Path, **kwargs: object) -> ConsumerSyncPlan:
+            plan_calls.append(consumer_root)
+            return plan_consumer_sync(
+                consumer_root=consumer_root,
+                config_dir="",
+                template_dir=FIXTURE_TEMPLATES,
+                manifests=[{"path": "Cargo.toml", "lints_kind": "package"}],
+                first_adoption_issue=439,
+            )
+
+        with (
+            mock.patch("sync_rust_templates.assert_worktree_clean"),
+            mock.patch("sync_rust_templates.subprocess.run", return_value=mock.Mock(returncode=0)),
+            mock.patch("sync_rust_templates.plan_consumer_sync", side_effect=fake_plan_consumer_sync),
+            mock.patch("sync_rust_templates._commit_and_push_consumer_branch", return_value=None),
+        ):
+            _open_consumer_pr(entry, consumer_root, ConsumerSyncPlan(), "abc12345")
+        self.assertGreaterEqual(len(plan_calls), 1)
+
+    def test_resume_consumer_pr_when_branch_exists_without_pr(self) -> None:
+        with mock.patch(
+            "sync_rust_templates._remote_branch_exists", return_value=True
+        ), mock.patch("sync_rust_templates._pr_exists_for_branch", return_value=False), mock.patch(
+            "sync_rust_templates._create_pr_for_existing_branch",
+            return_value="https://github.com/pountzas/reach-Panel/pull/99",
+        ) as create_pr:
+            url = resume_consumer_pr_if_needed(
+                "pountzas/reach-Panel",
+                Path("."),
+                "sync/rust-templates-deadbeef",
+                "dev",
+                "deadbeef",
+                ["Cargo.toml"],
+            )
+        self.assertEqual(url, "https://github.com/pountzas/reach-Panel/pull/99")
+        create_pr.assert_called_once()
 
 
 class CompareConsumerHelperTests(unittest.TestCase):

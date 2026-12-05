@@ -3,9 +3,6 @@ name = "fixture-crate"
 version = "0.1.0"
 edition = "2021"
 
-[lints.clippy]
-app_specific_lint = "warn"
-
 # BEGIN pountzas-shared-rust-lints
 # Copied from pountzas/my-eslint-config rust/lints.Cargo.toml. App-specific
 # [lints] keys go outside this block.
@@ -23,3 +20,6 @@ dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
 # END pountzas-shared-rust-lints
+
+[lints.clippy]
+app_specific_lint = "warn"
