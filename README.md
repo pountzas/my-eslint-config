@@ -15,7 +15,7 @@ Versions are published to [npm](https://www.npmjs.com/package/@pountzas/eslint-c
 | `feat!:`, `fix!:`, or `BREAKING CHANGE:` footer | major |
 | `chore:`, `docs:`, `ci:`, `test:` | no publish |
 
-Prefer **squash merge** so the PR title becomes the release commit, matching [pountzas/SVG-flags](https://github.com/pountzas/SVG-flags). Releases use npm **trusted publishing** (OIDC); the workflow does not store an `NPM_TOKEN`.
+Prefer **squash merge** so the PR title becomes the release commit, matching [pountzas/SVG-flags](https://github.com/pountzas/SVG-flags). **Exception:** ESLint rule PRs use `--merge` so every `feat:` commit on `main` counts for semantic-release (see [Adding a rule](#adding-a-rule)). Releases use npm **trusted publishing** (OIDC); the workflow does not store an `NPM_TOKEN`.
 
 ## Install
 
@@ -72,6 +72,20 @@ Same test-file Testing Library config and the same **error-level** rules as the 
 ### `createBoundariesConfig({ files, elements, policies, entryPoints })`
 
 Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map. Internally both rule blocks run on the non-deprecated `boundaries/dependencies` rule (the rule IDs stay `boundaries/element-types` and `boundaries/entry-point`, so existing `eslint-disable` comments keep working), so linting prints no eslint-plugin-boundaries v7 deprecation warnings.
+
+## Adding a rule
+
+When the same agent mistake shows up often enough to encode in this package, add enforcement here using the steps below. Each error message must tell the author what to do instead (same style as the `React.FC` bans in `src/shared-rules.js`, where `@typescript-eslint/no-restricted-types` and `no-restricted-syntax` both say to use a plain function and a props type).
+
+1. **Prefer an existing plugin rule** already in the stack. Turn it on at **`error`** in `SHARED_TYPED_RULES` or `MANDATORY_ERROR_RULES` in `src/shared-rules.js` when it should apply to every app factory. Do that only when every factory that should enforce the rule already registers the plugin. `react-refresh` is registered in `src/react-app.js` and not in the Next or Expo factories, so a `react-refresh/*` rule has to be registered on each factory that uses it.
+2. **If no plugin rule fits**, add a `no-restricted-imports` or `no-restricted-syntax` entry with an instruction-style `message` (again, follow the `React.FC` entries in `shared-rules.js`).
+3. **If neither restriction can express the pattern**, add a small custom rule in this package and register it only on the factories that should enforce it.
+
+**Fixtures:** every new rule ships with a **bad** fixture that must fail on that `ruleId` and a **good** fixture that must pass. Add the files under `fixtures/` and one row in `FIXTURE_LINT_CASES` in `test/fixture-lint-runner.js`. `test/fixtures.test.js` runs that table. Do not add a one-off fixture test in `test/factories.test.js`.
+
+**Publishing rule work:** use `feat:` on every commit that should publish a **minor** from `main`. Commits prefixed with `docs:`, `test:`, `chore:`, or `ci:` do **not** publish (see the Releases table above). Merge rule PRs with **`--merge`**, not squash—semantic-release reads **every** commit on `main`, not only the PR title.
+
+**Outside this package:** patterns no ESLint rule can catch belong in the affected app’s `AGENTS.md`, not here. Gaps in skills or workflow are tracked separately and updated in the matching skill; that is not part of a rule PR. After a rule is on `main` and published, the triage note for that pattern is marked done and linked to the rule PR—Issue Writer handles that follow-up, not this repo.
 
 ## References
 
