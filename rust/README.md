@@ -53,12 +53,14 @@ Consumer paths and manifest layout live in [`consumers.json`](consumers.json). E
 
 Workspace roots use `[workspace.lints.rust]` and `[workspace.lints.clippy]` inside the same markers. App-specific `[lints]` keys stay outside the block. The script merges `clippy.toml` and `rustfmt.toml` keys from the template, keeps extra app keys, and updates `deny.toml` without overwriting `[licenses].allow`, `[graph].targets`, or `[advisories].ignore`. It does not copy `ci-snippets.md` or this README into apps.
 
-**When a PR that touches `rust/` merges into `main`**, run on a machine with an existing `gh` login and local clones of the consumer repos ([`consumers.json`](consumers.json)):
+**When a PR that touches `rust/` merges into `main`**, run on a machine with an existing `gh` login. The script discovers local checkouts only under `~/github`, `~/src`, `~/projects`, or `~/code`, using each repository's directory name (`reach-Panel`, `PC-Temp`, `plix_tv`). [`consumers.json`](consumers.json) does not configure checkout paths, and the CLI has no path override. Clones elsewhere show `skip: no local checkout`.
 
 ```bash
 python3 scripts/sync_rust_templates.py --dry-run
 python3 scripts/sync_rust_templates.py --open-pr
 ```
+
+Write mode requires a clean consumer working tree; the script stages only the planned template files.
 
 `--dry-run` prints `same` or `differ` per repo. `--open-pr` opens one PR per consumer on that app's `dev` branch when templates differ; it does not fix new Clippy or rustfmt violations (that is a separate Windows session on the sync branch). If a repo is still missing the marked block, the script prints the first-adoption issue and skips that repo.
 

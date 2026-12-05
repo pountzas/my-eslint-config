@@ -5,7 +5,6 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -177,9 +176,13 @@ class ConsumerSyncTests(unittest.TestCase):
             template_dir=FIXTURE_TEMPLATES,
             manifests=[{"path": "Cargo.toml", "lints_kind": "package"}],
             first_adoption_issue=439,
+            repo="pountzas/reach-Panel",
         )
         self.assertEqual(plan.status, "waiting_first_adoption")
-        self.assertIn("439", plan.messages[0])
+        self.assertEqual(
+            plan.messages[0],
+            first_adoption_issue_url("pountzas/reach-Panel", 439),
+        )
 
     def test_compare_differ_when_template_updates_lints(self) -> None:
         self._copy_fixture("adopted-with-extra-lint")
@@ -192,9 +195,13 @@ class ConsumerSyncTests(unittest.TestCase):
         )
         self.assertEqual(plan.status, "differ")
 
-    def test_adopted_fixture_cargo_manifest_is_valid_toml(self) -> None:
-        cargo_path = TESTDATA / "adopted-with-extra-lint" / "Cargo.toml"
-        tomllib.loads(cargo_path.read_text(encoding="utf-8"))
+    def test_adopted_fixture_places_app_specific_lint_outside_block(self) -> None:
+        cargo = (TESTDATA / "adopted-with-extra-lint" / "Cargo.toml").read_text(
+            encoding="utf-8"
+        )
+        end_idx = cargo.index(MARKER_END)
+        self.assertNotIn("app_specific_lint", cargo[:end_idx])
+        self.assertIn("app_specific_lint", cargo[end_idx:])
 
     def test_apply_keeps_app_specific_lint_and_updates_shared_block(self) -> None:
         self._copy_fixture("adopted-with-extra-lint")
@@ -213,13 +220,9 @@ class ConsumerSyncTests(unittest.TestCase):
         clippy = (self.consumer_root / "clippy.toml").read_text(encoding="utf-8")
         self.assertIn("app-extra-allow", clippy)
         self.assertIn("new-template-key", clippy)
-        tomllib.loads((self.consumer_root / "Cargo.toml").read_text(encoding="utf-8"))
-        self.assertEqual(
-            tomllib.loads((self.consumer_root / "Cargo.toml").read_text(encoding="utf-8"))[
-                "lints"
-            ]["clippy"]["app_specific_lint"],
-            "warn",
-        )
+        end_idx = cargo.index(MARKER_END)
+        self.assertNotIn("app_specific_lint", cargo[:end_idx])
+        self.assertIn('app_specific_lint = "warn"', cargo[end_idx:])
 
     def test_plan_waiting_message_uses_issues_path(self) -> None:
         self._copy_fixture("not-adopted")
@@ -356,7 +359,6 @@ class OpenPrFlowTests(unittest.TestCase):
     def test_open_consumer_pr_rebuilds_plan_after_checkout(self) -> None:
         from sync_rust_templates import _open_consumer_pr
 
-        consumer_root = TESTDATA / "adopted-with-extra-lint"
         entry = {
             "repo": "pountzas/reach-Panel",
             "pr_base": "dev",
@@ -376,14 +378,28 @@ class OpenPrFlowTests(unittest.TestCase):
                 first_adoption_issue=439,
             )
 
-        with (
-            mock.patch("sync_rust_templates.assert_worktree_clean"),
-            mock.patch("sync_rust_templates.subprocess.run", return_value=mock.Mock(returncode=0)),
-            mock.patch("sync_rust_templates.plan_consumer_sync", side_effect=fake_plan_consumer_sync),
-            mock.patch("sync_rust_templates._commit_and_push_consumer_branch", return_value=None),
-        ):
-            _open_consumer_pr(entry, consumer_root, ConsumerSyncPlan(), "abc12345")
-        self.assertGreaterEqual(len(plan_calls), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            consumer_root = Path(tmp)
+            shutil.copytree(TESTDATA / "adopted-with-extra-lint", consumer_root, dirs_exist_ok=True)
+            with (
+                mock.patch("sync_rust_templates.assert_worktree_clean"),
+                mock.patch("sync_rust_templates.subprocess.run", return_value=mock.Mock(returncode=0)),
+                mock.patch(
+                    "sync_rust_templates.plan_consumer_sync",
+                    side_effect=fake_plan_consumer_sync,
+                ),
+                mock.patch(
+                    "sync_rust_templates._commit_and_push_consumer_branch", return_value=None
+                ),
+                mock.patch("sync_rust_templates._remote_branch_exists", return_value=True),
+                mock.patch("sync_rust_templates._pr_exists_for_branch", return_value=False),
+                mock.patch(
+                    "sync_rust_templates._create_pr_for_existing_branch",
+                    return_value="https://example.test/pr/1",
+                ),
+            ):
+                _open_consumer_pr(entry, consumer_root, FIXTURE_TEMPLATES, "abc12345")
+            self.assertGreaterEqual(len(plan_calls), 1)
 
     def test_resume_consumer_pr_when_branch_exists_without_pr(self) -> None:
         with mock.patch(

@@ -5,3 +5,4 @@ tab_spaces = 4
 newline_style = "Unix"
 use_field_init_shorthand = true
 use_try_shorthand = true
+template_only_key = true

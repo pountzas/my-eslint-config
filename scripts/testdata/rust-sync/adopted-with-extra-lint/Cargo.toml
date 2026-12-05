@@ -7,6 +7,7 @@ edition = "2021"
 # Copied from pountzas/my-eslint-config rust/lints.Cargo.toml. App-specific
 # [lints] keys go outside this block.
 [lints.rust]
+# Leave unsafe_code at the default.
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

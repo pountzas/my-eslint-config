@@ -25,6 +25,16 @@ BLOCK_HEADER = """# BEGIN pountzas-shared-rust-lints
 
 TEMPLATE_FILES = ("clippy.toml", "rustfmt.toml", "deny.toml")
 
+PROTECTED_DENY_KEYS: set[tuple[str, str]] = {
+    ("licenses", "allow"),
+    ("graph", "targets"),
+    ("advisories", "ignore"),
+}
+
+
+class DirtyWorktreeError(RuntimeError):
+    """Raised when a consumer checkout has uncommitted or untracked files."""
+
 
 @dataclass
 class FileChange:
@@ -60,29 +70,16 @@ def load_consumers(path: Path) -> list[dict[str, Any]]:
     return list(data["consumers"])
 
 
+def first_adoption_issue_url(repo: str, issue: int) -> str:
+    return f"https://github.com/{repo}/issues/{issue}"
+
+
 def has_marked_lints_block(cargo_text: str) -> bool:
     return MARKER_BEGIN in cargo_text and MARKER_END in cargo_text
 
 
 def _table_prefix(lints_kind: LintsKind) -> str:
     return "workspace.lints" if lints_kind == "workspace" else "lints"
-
-
-def _extract_template_tables(
-    lints_template_path: Path, lints_kind: LintsKind
-) -> tuple[str, str]:
-    text = lints_template_path.read_text(encoding="utf-8")
-    prefix = _table_prefix(lints_kind)
-    rust_header = f"[{prefix}.rust]"
-    clippy_header = f"[{prefix}.clippy]"
-    rust_body = _slice_toml_section(text, rust_header, clippy_header)
-    end_headers = (
-        ["[workspace.lints.clippy]", "[lints.", "# ---"]
-        if lints_kind == "workspace"
-        else ["[workspace.lints", "# ---", "\n# ["]
-    )
-    clippy_body = _slice_toml_section(text, clippy_header, *end_headers)
-    return rust_body.strip(), clippy_body.strip()
 
 
 def _slice_toml_section(text: str, start_header: str, *stop_headers: str) -> str:
@@ -106,8 +103,77 @@ def _slice_toml_section(text: str, start_header: str, *stop_headers: str) -> str
     return "\n".join(collected)
 
 
+def _extract_workspace_from_commented_template(text: str) -> tuple[str, str]:
+    rust_lines = ["[workspace.lints.rust]"]
+    clippy_lines = ["[workspace.lints.clippy]"]
+    mode: Literal["rust", "clippy"] | None = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped == "# [workspace.lints.rust]":
+            mode = "rust"
+            continue
+        if stripped == "# [workspace.lints.clippy]":
+            mode = "clippy"
+            continue
+        if mode == "rust":
+            if not stripped.startswith("# "):
+                continue
+            body = stripped[2:].lstrip()
+            if body.startswith("[") or body.startswith("("):
+                mode = None
+                continue
+            if body:
+                rust_lines.append(body)
+        elif mode == "clippy":
+            if not stripped.startswith("# "):
+                continue
+            body = stripped[2:].lstrip()
+            if body.startswith("crates/") or body.startswith("[workspace"):
+                mode = None
+                continue
+            if body.startswith("["):
+                mode = None
+                continue
+            if body:
+                clippy_lines.append(body)
+    return "\n".join(rust_lines), "\n".join(clippy_lines)
+
+
+def _extract_template_tables(
+    lints_template_path: Path, lints_kind: LintsKind
+) -> tuple[str, str]:
+    text = lints_template_path.read_text(encoding="utf-8")
+    if lints_kind == "workspace":
+        rust_body = _slice_toml_section(
+            text, "[workspace.lints.rust]", "[workspace.lints.clippy]"
+        )
+        clippy_body = _slice_toml_section(
+            text,
+            "[workspace.lints.clippy]",
+            "[lints.",
+            "# ---",
+            "# crates",
+        )
+        if len(clippy_body.splitlines()) <= 1 or "unwrap_used" not in clippy_body:
+            rust_body, clippy_body = _extract_workspace_from_commented_template(text)
+        return rust_body.strip(), clippy_body.strip()
+
+    prefix = _table_prefix(lints_kind)
+    rust_header = f"[{prefix}.rust]"
+    clippy_header = f"[{prefix}.clippy]"
+    rust_body = _slice_toml_section(text, rust_header, clippy_header)
+    clippy_body = _slice_toml_section(
+        text, clippy_header, "[workspace.lints", "# ---", "\n# ["
+    )
+    return rust_body.strip(), clippy_body.strip()
+
+
 def build_marked_lints_block(lints_template_path: Path, *, lints_kind: LintsKind) -> str:
     rust_section, clippy_section = _extract_template_tables(lints_template_path, lints_kind)
+    if not rust_section or not clippy_section:
+        raise ValueError("missing lint template sections")
+    if lints_kind == "workspace" and "unwrap_used" not in clippy_section:
+        raise ValueError("workspace clippy template section is incomplete")
     return (
         BLOCK_HEADER
         + rust_section
@@ -142,8 +208,6 @@ def merge_flat_toml(
     merged = dict(consumer)
     changed = False
     for key, value in template.items():
-        if key in preserve_keys and key in merged and merged[key] == value:
-            continue
         if key in preserve_keys and key in merged:
             continue
         if merged.get(key) != value:
@@ -155,7 +219,7 @@ def merge_flat_toml(
     return merged, changed
 
 
-def _format_toml_value(value: Any) -> str:
+def format_toml_value(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int):
@@ -164,42 +228,49 @@ def _format_toml_value(value: Any) -> str:
         return repr(value)
     if isinstance(value, str):
         return json.dumps(value)
+    if isinstance(value, dict):
+        inner = ", ".join(f"{key} = {format_toml_value(item)}" for key, item in value.items())
+        return f"{{{inner}}}"
     if isinstance(value, list):
-        inner = ", ".join(_format_toml_value(v) for v in value)
+        inner = ", ".join(format_toml_value(item) for item in value)
         return f"[{inner}]"
     raise TypeError(f"unsupported TOML value: {type(value)!r}")
 
 
 def _write_flat_toml(data: dict[str, Any], template_order: list[str]) -> str:
-    keys = list(template_order) + [k for k in data if k not in template_order]
+    keys = list(template_order) + [key for key in data if key not in template_order]
     seen: set[str] = set()
     lines: list[str] = []
     for key in keys:
         if key in seen or key not in data:
             continue
         seen.add(key)
-        lines.append(f"{key} = {_format_toml_value(data[key])}")
+        lines.append(f"{key} = {format_toml_value(data[key])}")
     return "\n".join(lines) + "\n"
 
 
 def _deep_copy(value: Any) -> Any:
     if isinstance(value, dict):
-        return {k: _deep_copy(v) for k, v in value.items()}
+        return {key: _deep_copy(item) for key, item in value.items()}
     if isinstance(value, list):
-        return [_deep_copy(v) for v in value]
+        return [_deep_copy(item) for item in value]
     return value
 
 
 def merge_deny_toml(consumer_path: Path, template_path: Path) -> tuple[str, bool]:
     consumer = _read_toml(consumer_path)
     template = _read_toml(template_path)
-    merged = _deep_copy(template)
-    protected: list[tuple[str, str]] = [
-        ("licenses", "allow"),
-        ("graph", "targets"),
-        ("advisories", "ignore"),
-    ]
-    for section, key in protected:
+    merged = _deep_copy(consumer)
+    for section, template_table in template.items():
+        section_table = merged.setdefault(section, {})
+        for key, template_value in template_table.items():
+            if (section, key) in PROTECTED_DENY_KEYS:
+                if section in consumer and key in consumer[section]:
+                    section_table[key] = _deep_copy(consumer[section][key])
+                continue
+            if section_table.get(key) != template_value:
+                section_table[key] = _deep_copy(template_value)
+    for section, key in PROTECTED_DENY_KEYS:
         if section in consumer and key in consumer[section]:
             merged.setdefault(section, {})[key] = _deep_copy(consumer[section][key])
     changed = _write_deny_toml(consumer) != _write_deny_toml(merged)
@@ -217,7 +288,7 @@ def _write_deny_toml(data: dict[str, Any]) -> str:
         lines.append(f"[{section}]")
         table = data[section]
         for key, value in table.items():
-            lines.append(f"{key} = {_format_toml_value(value)}")
+            lines.append(f"{key} = {format_toml_value(value)}")
     for section, table in data.items():
         if section in sections_order:
             continue
@@ -225,7 +296,7 @@ def _write_deny_toml(data: dict[str, Any]) -> str:
             lines.append("")
         lines.append(f"[{section}]")
         for key, value in table.items():
-            lines.append(f"{key} = {_format_toml_value(value)}")
+            lines.append(f"{key} = {format_toml_value(value)}")
     return "\n".join(lines) + "\n"
 
 
@@ -235,13 +306,46 @@ def _config_path(consumer_root: Path, config_dir: str, filename: str) -> Path:
     return consumer_root / filename
 
 
-def _ensure_workspace_member_lints(
-    consumer_root: Path, member_manifest: str, existing: str
-) -> tuple[str, bool]:
-    if "[lints]" in existing and "workspace = true" in existing:
-        return existing, False
-    addition = "\n[lints]\nworkspace = true\n"
-    return existing.rstrip() + addition, True
+def _member_has_local_lint_settings(manifest_text: str) -> bool:
+    if re.search(r"^\[lints\.(rust|clippy)\]", manifest_text, re.MULTILINE):
+        return True
+    in_lints = False
+    for line in manifest_text.splitlines():
+        stripped = line.strip()
+        if stripped == "[lints]":
+            in_lints = True
+            continue
+        if in_lints:
+            if stripped.startswith("["):
+                in_lints = False
+                continue
+            if not stripped or stripped.startswith("#"):
+                continue
+            if not re.match(r"workspace\s*=\s*true", stripped):
+                return True
+    return False
+
+
+def plan_workspace_member_lints(existing: str) -> tuple[str, bool, str | None]:
+    if _member_has_local_lint_settings(existing):
+        return (
+            existing,
+            False,
+            "member manifest has local [lints] settings; cannot add workspace inheritance",
+        )
+    if re.search(r"^\s*workspace\s*=\s*true\s*$", existing, re.MULTILINE):
+        return existing, False, None
+    if re.search(r"^\[lints\]\s*$", existing, re.MULTILINE):
+        lines = existing.splitlines()
+        out: list[str] = []
+        inserted = False
+        for line in lines:
+            out.append(line)
+            if not inserted and line.strip() == "[lints]":
+                out.append("workspace = true")
+                inserted = True
+        return "\n".join(out) + ("\n" if not existing.endswith("\n") else ""), True, None
+    return existing.rstrip() + "\n\n[lints]\nworkspace = true\n", True, None
 
 
 def _planned_manifest_change(
@@ -289,14 +393,12 @@ def plan_consumer_sync(
         cargo_text = manifest_path.read_text(encoding="utf-8")
         if not has_marked_lints_block(cargo_text):
             plan.status = "waiting_first_adoption"
-            plan.messages.append(
-                f"waiting on first adoption: "
-                f"https://github.com/{repo.split('/', 1)[0] if '/' in repo else 'pountzas'}/"
-                f"{repo.split('/')[-1] if repo else 'consumer'}#issues/"
-                f"{first_adoption_issue}"
-                if repo
-                else f"waiting on first adoption issue #{first_adoption_issue}"
-            )
+            if repo:
+                plan.messages.append(first_adoption_issue_url(repo, first_adoption_issue))
+            else:
+                plan.messages.append(
+                    f"waiting on first adoption issue #{first_adoption_issue}"
+                )
             return plan
 
     file_changes: list[FileChange] = []
@@ -316,7 +418,11 @@ def plan_consumer_sync(
         if not member_path.is_file():
             continue
         before = member_path.read_text(encoding="utf-8")
-        after, changed = _ensure_workspace_member_lints(consumer_root, member, before)
+        after, changed, conflict = plan_workspace_member_lints(before)
+        if conflict:
+            plan.status = "error"
+            plan.messages.append(f"{member}: {conflict}")
+            return plan
         if changed:
             file_changes.append(FileChange(member, before, after))
 
@@ -334,18 +440,17 @@ def plan_consumer_sync(
             preserve = {"edition", "style_edition"} if name == "rustfmt.toml" else set()
             merged, _ = merge_flat_toml(consumer_data, template_data, preserve_keys=preserve)
             after = _write_flat_toml(merged, list(template_data.keys()))
-        file_changes.append(FileChange(str(consumer_file.relative_to(consumer_root)), before, after))
+        file_changes.append(
+            FileChange(str(consumer_file.relative_to(consumer_root)), before, after)
+        )
 
     plan.file_changes = file_changes
-    if any(change.changed for change in file_changes):
-        plan.status = "differ"
-    else:
-        plan.status = "same"
+    plan.status = "differ" if any(change.changed for change in file_changes) else "same"
     return plan
 
 
 def apply_consumer_sync(plan: ConsumerSyncPlan, *, dry_run: bool) -> None:
-    if plan.status == "waiting_first_adoption":
+    if plan.status in {"waiting_first_adoption", "error"}:
         return
     if plan.consumer_root is None:
         return
@@ -381,12 +486,32 @@ def compare_consumer(
     return {
         "status": plan.status,
         "messages": plan.messages,
-        "files": [c.relative_path for c in plan.file_changes if c.changed],
+        "files": [change.relative_path for change in plan.file_changes if change.changed],
     }
 
 
+def assert_worktree_clean(path: Path) -> None:
+    proc = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if proc.stdout.strip():
+        raise DirtyWorktreeError(
+            "consumer checkout is dirty; commit or stash unrelated changes first:\n"
+            f"{proc.stdout}"
+        )
+
+
+def stage_planned_files(path: Path, relative_paths: list[str]) -> None:
+    if not relative_paths:
+        return
+    subprocess.run(["git", "add", "--", *relative_paths], cwd=path, check=True)
+
+
 def _default_consumer_roots() -> dict[str, Path]:
-    """Map repo slug to sibling checkout under the parent's github folder."""
     home = Path.home()
     candidates = [
         home / "github",
@@ -429,47 +554,51 @@ def _template_main_sha() -> str:
     return proc.stdout.strip()
 
 
-def _open_consumer_pr(
-    entry: dict[str, Any],
-    consumer_path: Path,
-    plan: ConsumerSyncPlan,
-    template_sha: str,
-) -> str | None:
-    slug = entry["repo"]
-    branch = f"sync/rust-templates-{template_sha[:8]}"
-    pr_base = entry.get("pr_base", "dev")
-
-    subprocess.run(
-        ["git", "fetch", "origin", pr_base],
+def _remote_branch_exists(consumer_path: Path, branch: str) -> bool:
+    proc = subprocess.run(
+        ["git", "ls-remote", "--heads", "origin", branch],
         cwd=consumer_path,
-        check=True,
-    )
-    subprocess.run(
-        ["git", "checkout", "-B", branch, f"origin/{pr_base}"],
-        cwd=consumer_path,
-        check=True,
-    )
-    apply_consumer_sync(plan, dry_run=False)
-    subprocess.run(["git", "add", "-A"], cwd=consumer_path, check=True)
-    diff = subprocess.run(
-        ["git", "diff", "--cached", "--quiet"],
-        cwd=consumer_path,
+        capture_output=True,
+        text=True,
         check=False,
     )
-    if diff.returncode == 0:
-        return None
+    return bool(proc.stdout.strip())
 
-    subprocess.run(
-        ["git", "commit", "-m", f"chore: sync rust lint templates from my-eslint-config @ {template_sha[:8]}"],
-        cwd=consumer_path,
-        check=True,
+
+def _pr_exists_for_branch(slug: str, branch: str, pr_base: str) -> bool:
+    owner = slug.split("/", 1)[0]
+    proc = subprocess.run(
+        [
+            "gh",
+            "pr",
+            "list",
+            "--repo",
+            slug,
+            "--base",
+            pr_base,
+            "--head",
+            f"{owner}:{branch}",
+            "--json",
+            "number",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    subprocess.run(
-        ["git", "push", "-u", "origin", branch],
-        cwd=consumer_path,
-        check=True,
-    )
-    changed_files = [c.relative_path for c in plan.file_changes if c.changed]
+    if proc.returncode != 0:
+        return False
+    return bool(json.loads(proc.stdout or "[]"))
+
+
+def _create_pr_for_existing_branch(
+    *,
+    slug: str,
+    branch: str,
+    pr_base: str,
+    template_sha: str,
+    changed_files: list[str],
+    consumer_path: Path,
+) -> str:
     body = (
         f"Sync rust lint templates from pountzas/my-eslint-config `main` @ `{template_sha}`.\n\n"
         f"Files updated:\n"
@@ -499,6 +628,127 @@ def _open_consumer_pr(
     return proc.stdout.strip()
 
 
+def resume_consumer_pr_if_needed(
+    slug: str,
+    consumer_path: Path,
+    branch: str,
+    pr_base: str,
+    template_sha: str,
+    changed_files: list[str],
+) -> str | None:
+    if not _remote_branch_exists(consumer_path, branch):
+        return None
+    if _pr_exists_for_branch(slug, branch, pr_base):
+        return None
+    return _create_pr_for_existing_branch(
+        slug=slug,
+        branch=branch,
+        pr_base=pr_base,
+        template_sha=template_sha,
+        changed_files=changed_files,
+        consumer_path=consumer_path,
+    )
+
+
+def _commit_and_push_consumer_branch(
+    consumer_path: Path,
+    branch: str,
+    template_sha: str,
+    changed_files: list[str],
+) -> None:
+    diff = subprocess.run(
+        ["git", "diff", "--cached", "--quiet"],
+        cwd=consumer_path,
+        check=False,
+    )
+    if diff.returncode == 0:
+        return
+    subprocess.run(
+        [
+            "git",
+            "commit",
+            "-m",
+            f"chore: sync rust lint templates from my-eslint-config @ {template_sha[:8]}",
+        ],
+        cwd=consumer_path,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "push", "-u", "origin", branch],
+        cwd=consumer_path,
+        check=True,
+    )
+
+
+def _open_consumer_pr(
+    entry: dict[str, Any],
+    consumer_path: Path,
+    template_dir: Path,
+    template_sha: str,
+) -> str | None:
+    slug = entry["repo"]
+    branch = f"sync/rust-templates-{template_sha[:8]}"
+    pr_base = entry.get("pr_base", "dev")
+
+    assert_worktree_clean(consumer_path)
+
+    subprocess.run(
+        ["git", "fetch", "origin", pr_base],
+        cwd=consumer_path,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "checkout", "-B", branch, f"origin/{pr_base}"],
+        cwd=consumer_path,
+        check=True,
+    )
+
+    plan = plan_consumer_sync(
+        consumer_root=consumer_path,
+        config_dir=entry.get("config_dir", ""),
+        template_dir=template_dir,
+        manifests=entry["manifests"],
+        first_adoption_issue=int(entry["first_adoption_issue"]),
+        repo=slug,
+        workspace_members_lints_workspace=entry.get(
+            "workspace_members_lints_workspace", []
+        ),
+    )
+    if plan.status == "waiting_first_adoption":
+        return None
+    if plan.status == "error":
+        raise RuntimeError("; ".join(plan.messages))
+    if plan.status == "same":
+        return resume_consumer_pr_if_needed(
+            slug,
+            consumer_path,
+            branch,
+            pr_base,
+            template_sha,
+            [],
+        )
+
+    apply_consumer_sync(plan, dry_run=False)
+    changed_files = [change.relative_path for change in plan.file_changes if change.changed]
+    stage_planned_files(consumer_path, changed_files)
+    _commit_and_push_consumer_branch(consumer_path, branch, template_sha, changed_files)
+
+    if not _remote_branch_exists(consumer_path, branch):
+        return None
+
+    if _pr_exists_for_branch(slug, branch, pr_base):
+        return None
+
+    return _create_pr_for_existing_branch(
+        slug=slug,
+        branch=branch,
+        pr_base=pr_base,
+        template_sha=template_sha,
+        changed_files=changed_files,
+        consumer_path=consumer_path,
+    )
+
+
 def run_sync(*, dry_run: bool, open_pr: bool, consumer_roots: dict[str, Path] | None) -> int:
     template_dir = repo_root() / "rust"
     consumers_path = template_dir / "consumers.json"
@@ -519,6 +769,7 @@ def run_sync(*, dry_run: bool, open_pr: bool, consumer_roots: dict[str, Path] | 
         if consumer_path is None:
             print(f"skip: no local checkout for {repo}")
             continue
+
         plan = plan_consumer_sync(
             consumer_root=consumer_path,
             config_dir=entry.get("config_dir", ""),
@@ -530,11 +781,11 @@ def run_sync(*, dry_run: bool, open_pr: bool, consumer_roots: dict[str, Path] | 
                 "workspace_members_lints_workspace", []
             ),
         )
+
         if plan.status == "waiting_first_adoption":
-            issue = entry["first_adoption_issue"]
-            issue_repo = repo
             print(
-                f"waiting on first adoption: https://github.com/{issue_repo}/issues/{issue}"
+                "waiting on first adoption: "
+                f"{first_adoption_issue_url(repo, int(entry['first_adoption_issue']))}"
             )
             continue
         if plan.status == "error":
@@ -544,7 +795,7 @@ def run_sync(*, dry_run: bool, open_pr: bool, consumer_roots: dict[str, Path] | 
             continue
 
         status_label = "same" if plan.status == "same" else "differ"
-        changed = [c.relative_path for c in plan.file_changes if c.changed]
+        changed = [change.relative_path for change in plan.file_changes if change.changed]
         print(f"status: {status_label}")
         if changed:
             print("changed files:")
@@ -555,12 +806,29 @@ def run_sync(*, dry_run: bool, open_pr: bool, consumer_roots: dict[str, Path] | 
             continue
 
         if open_pr:
-            if plan.status != "differ":
-                continue
+            branch = f"sync/rust-templates-{template_sha[:8]}"
             try:
-                url = _open_consumer_pr(entry, consumer_path, plan, template_sha)
+                if plan.status == "differ":
+                    url = _open_consumer_pr(entry, consumer_path, template_dir, template_sha)
+                else:
+                    url = resume_consumer_pr_if_needed(
+                        repo,
+                        consumer_path,
+                        branch,
+                        entry.get("pr_base", "dev"),
+                        template_sha,
+                        changed,
+                    )
+            except DirtyWorktreeError as exc:
+                print(str(exc), file=sys.stderr)
+                exit_code = 1
+                continue
             except subprocess.CalledProcessError as exc:
                 print(f"failed to open PR for {repo}: {exc}", file=sys.stderr)
+                exit_code = 1
+                continue
+            except RuntimeError as exc:
+                print(f"failed to sync {repo}: {exc}", file=sys.stderr)
                 exit_code = 1
                 continue
             if url:
