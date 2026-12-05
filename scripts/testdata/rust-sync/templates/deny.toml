@@ -1,0 +1,15 @@
+[graph]
+targets = ["template-should-not-overwrite"]
+
+[advisories]
+ignore = ["TEMPLATE-IGNORE"]
+
+[licenses]
+allow = ["TEMPLATE-LICENSE"]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "deny"
+
+[sources]
+unknown-registry = "warn"
