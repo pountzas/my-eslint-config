@@ -1,3 +1,9 @@
+## [1.0.2](https://github.com/pountzas/my-eslint-config/compare/v1.0.1...v1.0.2) (2026-12-05)
+
+### Bug Fixes
+
+* **boundaries:** run boundaries on the dependencies rule to drop v7 deprecation warnings ([71cf0fc](https://github.com/pountzas/my-eslint-config/commit/71cf0fc0b0fef01fab577c0274994b6658a8a043))
+
 ## [1.0.1](https://github.com/pountzas/my-eslint-config/compare/v1.0.0...v1.0.1) (2026-12-05)
 
 ### Bug Fixes
