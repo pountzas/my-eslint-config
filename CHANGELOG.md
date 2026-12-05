@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/pountzas/my-eslint-config/compare/v1.0.0...v1.0.1) (2026-12-05)
+
+### Bug Fixes
+
+* **deps:** bump eslint-plugin-boundaries to 7.4.5 to drop vulnerable handlebars ([233afff](https://github.com/pountzas/my-eslint-config/commit/233afff2c6d8e83f2130a008b02345a1c6fd6928))
+
 ## 1.0.0 (2026-12-04)
 
 ### Features
