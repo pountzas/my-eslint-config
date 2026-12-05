@@ -4,20 +4,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
+import semver from "semver";
+
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const MIN_HANDLEBARS = [4, 7, 10];
+const MIN_HANDLEBARS = "4.7.10";
+const MIN_BOUNDARIES = "7.4.5";
 
-function parse(version) {
-  return version.split("-")[0].split(".").map(Number);
-}
-
-function isAtLeast(version, minimum) {
-  const parts = parse(version);
-  for (let i = 0; i < minimum.length; i += 1) {
-    if (parts[i] !== minimum[i]) return parts[i] > minimum[i];
-  }
-  return true;
-}
+const isAtLeast = (version, minimum) => semver.gte(version, minimum);
 
 test("shipped dependency tree has no handlebars older than 4.7.10", () => {
   const lock = JSON.parse(
@@ -31,7 +24,7 @@ test("shipped dependency tree has no handlebars older than 4.7.10", () => {
   for (const [path, entry] of shipped) {
     assert.ok(
       isAtLeast(entry.version, MIN_HANDLEBARS),
-      `${path} resolves ${entry.version}, needs >=4.7.10 (GHSA-3mfm-83xf-c92r)`,
+      `${path} resolves ${entry.version}, needs >=${MIN_HANDLEBARS} (GHSA-3mfm-83xf-c92r)`,
     );
   }
 });
@@ -44,7 +37,7 @@ test("whole lockfile resolves handlebars >=4.7.10, dev tools included", () => {
     if (!path.endsWith("node_modules/handlebars")) continue;
     assert.ok(
       isAtLeast(entry.version, MIN_HANDLEBARS),
-      `${path} resolves ${entry.version}, needs >=4.7.10`,
+      `${path} resolves ${entry.version}, needs >=${MIN_HANDLEBARS}`,
     );
   }
 });
@@ -52,8 +45,17 @@ test("whole lockfile resolves handlebars >=4.7.10, dev tools included", () => {
 test("eslint-plugin-boundaries range cannot resolve a handlebars-vulnerable release", () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
   const range = pkg.dependencies["eslint-plugin-boundaries"];
-  const major = Number(/\d+/.exec(range)[0]);
-  assert.ok(major >= 7, `range ${range} must start at major 7 or newer`);
+  assert.ok(semver.validRange(range), `${range} must be a valid semver range`);
+  assert.ok(
+    semver.subset(range, `>=${MIN_BOUNDARIES}`),
+    `range ${range} must not admit anything below ${MIN_BOUNDARIES}, in any alternative`,
+  );
+});
+
+test("the range check rejects alternatives that admit the old releases", () => {
+  assert.ok(semver.subset("^7.4.5", `>=${MIN_BOUNDARIES}`));
+  assert.ok(!semver.subset("^7.4.5 || ^5.0.1", `>=${MIN_BOUNDARIES}`));
+  assert.ok(!semver.subset("^7.0.0", `>=${MIN_BOUNDARIES}`));
 });
 
 test("boundaries helper still reports violations on the bumped plugin", async () => {
