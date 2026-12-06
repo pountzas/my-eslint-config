@@ -17,6 +17,7 @@ const repoRoot = dirname(testDir);
  *       file: string;
  *       config: string;
  *       expectedRuleId: string;
+ *       expectedMessageIncludes?: string;
  *     }
  *   | {
  *       file: string;
@@ -87,6 +88,17 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     expectedRuleIdPrefix: "testing-library/",
   },
+  {
+    file: "bad-vacuous-assert.test.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "assert the value or output",
+  },
+  {
+    file: "ok-assert.test.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
 ];
 
 /** @param {string} configFileName */
@@ -129,10 +141,21 @@ export async function assertFixtureCase(caseRow) {
   }
 
   if ("expectedRuleId" in caseRow) {
+    const matching = messages.filter(
+      (message) => message.ruleId === caseRow.expectedRuleId,
+    );
     assert.ok(
-      messages.some((message) => message.ruleId === caseRow.expectedRuleId),
+      matching.length > 0,
       `fixtures/${caseRow.file} should report ${caseRow.expectedRuleId}`,
     );
+    if ("expectedMessageIncludes" in caseRow && caseRow.expectedMessageIncludes) {
+      assert.ok(
+        matching.some((message) =>
+          (message.message ?? "").includes(caseRow.expectedMessageIncludes),
+        ),
+        `fixtures/${caseRow.file} should include message text "${caseRow.expectedMessageIncludes}" on ${caseRow.expectedRuleId}`,
+      );
+    }
     return;
   }
 
