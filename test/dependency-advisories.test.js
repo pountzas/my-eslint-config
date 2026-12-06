@@ -100,9 +100,12 @@ test("boundaries helper still reports violations on the bumped plugin", async ()
     ],
   });
   const results = await eslint.lintFiles(["src"]);
+  const withPosixSeparators = (filePath) => filePath.replaceAll("\\", "/");
   const byFile = (suffix) =>
     results
-      .filter((r) => r.filePath.endsWith(suffix))
+      .filter((r) =>
+        withPosixSeparators(r.filePath).endsWith(withPosixSeparators(suffix)),
+      )
       .flatMap((r) => r.messages.map((m) => m.ruleId));
   assert.ok(byFile("features/b/index.js").includes("boundaries/entry-point"));
   assert.ok(byFile("shared/bad.js").includes("boundaries/element-types"));
