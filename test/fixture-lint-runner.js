@@ -92,7 +92,7 @@ export const FIXTURE_LINT_CASES = [
     file: "bad-vacuous-assert.test.ts",
     config: "eslint.config.js",
     expectedRuleId: "no-restricted-syntax",
-    expectedMessageIncludes: "assert the value or output",
+    expectedMessageIncludes: "Assert the value or output",
   },
   {
     file: "ok-assert.test.ts",
