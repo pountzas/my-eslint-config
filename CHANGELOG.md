@@ -1,3 +1,13 @@
+## [1.1.0](https://github.com/pountzas/my-eslint-config/compare/v1.0.2...v1.1.0) (2026-12-07)
+
+### Features
+
+* add fixture cases for vacuous literal-true assertions ([ee324d4](https://github.com/pountzas/my-eslint-config/commit/ee324d48b6a44c8a3f1f9001d56d764a4bc393f7))
+* address review feedback on vacuous assertion selectors ([e93660b](https://github.com/pountzas/my-eslint-config/commit/e93660b1f80679a7dd432c8327cdcfdfbd0c1c3f))
+* align vacuous-assert fixture message assertion with rule text ([fcf9668](https://github.com/pountzas/my-eslint-config/commit/fcf9668a0b8570323422e40231cd2676b7150e66))
+* ban vacuous assert.ok(true) and expect(true) via no-restricted-syntax ([6c602a8](https://github.com/pountzas/my-eslint-config/commit/6c602a822d2e22423a0118588e91767dcb6dd85f))
+* normalize path suffix checks in boundaries advisory test ([2291fcc](https://github.com/pountzas/my-eslint-config/commit/2291fcc0202042d2abd3afeebe8fdc7c046032fa))
+
 ## [1.0.2](https://github.com/pountzas/my-eslint-config/compare/v1.0.1...v1.0.2) (2026-12-05)
 
 ### Bug Fixes
