@@ -89,13 +89,24 @@ export const FIXTURE_LINT_CASES = [
     expectedRuleIdPrefix: "testing-library/",
   },
   {
-    file: "bad-vacuous-assert.test.ts",
+    file: "bad-vacuous-assert-ok.test.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "Assert the value or output",
+  },
+  {
+    file: "bad-vacuous-assert-expect.test.ts",
     config: "eslint.config.js",
     expectedRuleId: "no-restricted-syntax",
     expectedMessageIncludes: "Assert the value or output",
   },
   {
     file: "ok-assert.test.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-assert-computed-member.test.ts",
     config: "eslint.config.js",
     errorCount: 0,
   },

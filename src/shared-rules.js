@@ -88,7 +88,7 @@ export const SHARED_TYPED_RULES = {
     },
     {
       selector:
-        "CallExpression[callee.object.name='assert'][callee.property.name='ok'][arguments.0.type='Literal'][arguments.0.value=true]",
+        "CallExpression[callee.type='MemberExpression'][callee.object.name='assert'][callee.computed=false][callee.property.name='ok'][arguments.0.type='Literal'][arguments.0.value=true]",
       message:
         "Do not assert a literal true. Assert the value or output the test is meant to guard.",
     },
