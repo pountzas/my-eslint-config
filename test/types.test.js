@@ -84,7 +84,18 @@ const next: Linter.Config[] = createNextAppConfig({
 });
 const boundaries: Linter.Config = createBoundariesConfig({
   files: ["src/**"],
-  elements: [{ type: "feature", pattern: "src/features/*" }],
+  elements: [
+    { type: "feature", pattern: "src/features/*" },
+    {
+      type: "module",
+      pattern: "src/*",
+      basePattern: "packages/*",
+      baseCapture: ["pkg"],
+      partialMatch: false,
+      stopMatching: true,
+      exclusive: false,
+    },
+  ],
   policies: [{ from: "feature", allow: ["shared"] }],
   entryPoints: [{ target: "feature", allow: "index.ts" }],
 });
@@ -131,4 +142,12 @@ test("published package typechecks a consumer eslint.config.ts", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("ruleSeverity docs promise string severities only", () => {
+  const dts = readFileSync(join(repoRoot, "src", "index.d.ts"), "utf8");
+  const doc = dts.slice(0, dts.indexOf("export function ruleSeverity"));
+  const ruleSeverityDoc = doc.slice(doc.lastIndexOf("/**"));
+  assert.doesNotMatch(ruleSeverityDoc, /numeric/, "ruleSeverity returns undefined for numeric severities");
+  assert.match(ruleSeverityDoc, /"off".*"warn".*"error"/s);
 });

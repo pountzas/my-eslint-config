@@ -20,7 +20,7 @@ export function collectRules(
   configs: Linter.Config | Linter.Config[] | undefined,
 ): Record<string, Linter.RuleEntry>;
 
-/** Reads a rule's severity (`"off"`, `"warn"`, `"error"`, or numeric) as a string. */
+/** Reads a rule's severity (`"off"`, `"warn"`, `"error"`) when it is given as a string or a string-first tuple; returns `undefined` otherwise. */
 export function ruleSeverity(
   rules: Record<string, Linter.RuleEntry>,
   name: string,

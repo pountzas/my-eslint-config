@@ -48,6 +48,11 @@ export type BoundariesElement =
       pattern: string | string[];
       mode?: "full" | "folder" | "file";
       capture?: string[];
+      basePattern?: string;
+      baseCapture?: string[];
+      partialMatch?: boolean;
+      stopMatching?: boolean;
+      exclusive?: boolean;
     };
 
 /** Options for {@link createBoundariesConfig}. */

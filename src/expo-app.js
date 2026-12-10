@@ -1,4 +1,6 @@
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 import { defineConfig, globalIgnores } from "eslint/config";
 import expo from "eslint-config-expo/flat.js";
@@ -42,13 +44,78 @@ function withoutBundledReactHooks(entry) {
 
 const require = createRequire(import.meta.url);
 
+/** @param {string} packageJsonPath */
+function readPackageJson(packageJsonPath) {
+  try {
+    return JSON.parse(readFileSync(packageJsonPath, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Walks up from a file (usually the running `eslint` binary) to the nearest
+ * package.json whose name is "eslint".
+ * @param {string | undefined} entryPath
+ */
+function eslintVersionFromEntry(entryPath) {
+  if (!entryPath) {
+    return undefined;
+  }
+  let dir;
+  try {
+    dir = dirname(realpathSync(entryPath));
+  } catch {
+    return undefined;
+  }
+  for (;;) {
+    const pkg = readPackageJson(join(dir, "package.json"));
+    if (pkg?.name === "eslint" && typeof pkg.version === "string") {
+      return pkg.version;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return undefined;
+    }
+    dir = parent;
+  }
+}
+
+/** @param {string} fromDir */
+function eslintVersionResolvedFrom(fromDir) {
+  try {
+    const resolved = createRequire(join(fromDir, "package.json")).resolve(
+      "eslint/package.json",
+    );
+    return readPackageJson(resolved)?.version;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Version of the ESLint that is running, not the one installed next to this
+ * preset. In a workspace the preset can be hoisted next to a root ESLint 10
+ * while a sub-package runs its own ESLint 9, so the lookup order is:
+ * 1. the running binary (`process.argv[1]`, symlinks resolved),
+ * 2. ESLint resolved from the current working directory,
+ * 3. ESLint resolved from this preset (last fallback).
+ */
+function detectRunningEslintVersion() {
+  return (
+    eslintVersionFromEntry(process.argv[1]) ??
+    eslintVersionResolvedFrom(process.cwd()) ??
+    require("eslint/package.json").version
+  );
+}
+
 /**
  * eslint-plugin-react (pulled in by eslint-config-expo) calls the
  * `context.getFilename()` API that ESLint 10 removed, so the Expo preset
  * crashes while linting under ESLint 10. Fail early with a clear message.
  */
 function assertSupportedEslintVersion() {
-  const { version } = require("eslint/package.json");
+  const version = detectRunningEslintVersion();
   const major = Number.parseInt(version, 10);
   if (major >= 10) {
     throw new Error(
