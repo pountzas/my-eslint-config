@@ -3,8 +3,5 @@ import type { AppConfigOptions } from "./types.js";
 
 export type { AppConfigOptions } from "./types.js";
 
-/**
- * Flat ESLint preset for Expo apps. Requires ESLint 9; throws when called
- * with ESLint 10 or newer.
- */
+/** Flat ESLint preset for Expo apps. */
 export function createExpoAppConfig(options: AppConfigOptions): Linter.Config[];

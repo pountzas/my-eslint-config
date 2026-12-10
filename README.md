@@ -29,19 +29,6 @@ Import a factory from the package in your `eslint.config.js` and pass repo-speci
 
 The package ships its own `.d.ts` files for every entry point (`.`, `./react-app`, `./next-app`, `./expo-app`, `./boundaries`), wired through `types` and the `exports` `"types"` conditions in `package.json`. A typed `eslint.config.ts` (or an `eslint.config.mjs` checked with `// @ts-check`) gets the factory option types (`tsconfigRootDir`, `nextRootDir`, `extraIgnores`, and the boundaries maps) and a `Linter.Config[]` return type with no local shim. The declarations import `Linter` from `eslint`, which is already a peer dependency.
 
-### ESLint versions
-
-The peer range is `eslint ^9.22.0 || ^10`, but support differs by preset:
-
-| Preset | ESLint 9 | ESLint 10 |
-| --- | --- | --- |
-| `createReactAppConfig` | yes | yes |
-| `createNextAppConfig` | yes | yes |
-| `createExpoAppConfig` | yes | **no**: use ESLint 9 |
-| `createBoundariesConfig` | yes | yes |
-
-`eslint-config-expo` pulls in `eslint-plugin-react`, which calls the `context.getFilename()` API that ESLint 10 removed, so linting an Expo app with ESLint 10 crashes with `contextOrFilename.getFilename is not a function`. `createExpoAppConfig` checks the installed ESLint version when it is called and throws a clear error on ESLint 10 or newer instead of letting that crash happen mid-lint. npm peer ranges apply to the whole package and cannot be set per preset, so the range keeps `^10` for the React and Next.js presets. Expo apps should install `eslint@^9.22.0` (for example in a workspace such as an Expo companion app inside a repo whose root uses ESLint 10).
-
 ## React Compiler
 
 The **React Compiler build plugin** is out of scope for this package. The ESLint rules from `eslint-plugin-react-hooks` v7—including those in `reactHooks.configs.flat.recommended`—work **without** installing or enabling the Compiler in your bundler. See [eslint-plugin-react-hooks](https://react.dev/reference/eslint-plugin-react-hooks).
