@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { ESLint } from "eslint";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -216,4 +217,25 @@ test("test files receive testing-library flat/react config", () => {
     Object.keys(rules).some((key) => key.startsWith("testing-library/")),
     "test block should include testing-library rules",
   );
+});
+
+test("createExpoAppConfig ends with an explicit settings.react.version (never \"detect\")", () => {
+  const configs = createExpoAppConfig({ tsconfigRootDir });
+  const last = configs.at(-1);
+  const reactVersion = JSON.parse(
+    readFileSync(join(repoRoot, "node_modules", "react", "package.json"), "utf8"),
+  ).version;
+  assert.notEqual(last.settings?.react?.version, "detect");
+  assert.equal(last.settings?.react?.version, reactVersion);
+});
+
+test("createExpoAppConfig falls back to React 19.0 when React cannot be resolved", () => {
+  const dir = mkdtempSync(join(tmpdir(), "eslint-config-no-react-"));
+  try {
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));
+    const configs = createExpoAppConfig({ tsconfigRootDir: dir });
+    assert.equal(configs.at(-1).settings?.react?.version, "19.0");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
