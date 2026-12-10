@@ -3,12 +3,28 @@
   "version": "1.1.0",
   "description": "Shared flat ESLint preset for React, Next.js, and Expo apps",
   "type": "module",
+  "types": "./src/index.d.ts",
   "exports": {
-    ".": "./src/index.js",
-    "./react-app": "./src/react-app.js",
-    "./next-app": "./src/next-app.js",
-    "./expo-app": "./src/expo-app.js",
-    "./boundaries": "./src/boundaries.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./react-app": {
+      "types": "./src/react-app.d.ts",
+      "default": "./src/react-app.js"
+    },
+    "./next-app": {
+      "types": "./src/next-app.d.ts",
+      "default": "./src/next-app.js"
+    },
+    "./expo-app": {
+      "types": "./src/expo-app.d.ts",
+      "default": "./src/expo-app.js"
+    },
+    "./boundaries": {
+      "types": "./src/boundaries.d.ts",
+      "default": "./src/boundaries.js"
+    }
   },
   "files": [
     "src",
