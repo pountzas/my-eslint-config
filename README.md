@@ -69,6 +69,8 @@ For Expo. Starts from `eslint-config-expo/flat`, then applies the same TypeScrip
 
 Same test-file Testing Library config and the same **error-level** rules as the React app factory.
 
+The Expo factory appends a last config entry that sets `settings.react.version` to the React version installed in `tsconfigRootDir` (or `19.0` if React cannot be resolved). `eslint-plugin-react`, which `eslint-config-expo` pulls in, only runs its version detection when that setting is `"detect"`, and that detection calls `context.getFilename()`, which ESLint 10 removed. With the explicit version, `createExpoAppConfig` works on both ESLint 9 and ESLint 10.
+
 ### `createBoundariesConfig({ files, elements, policies, entryPoints })`
 
 Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map. Internally both rule blocks run on the non-deprecated `boundaries/dependencies` rule (the rule IDs stay `boundaries/element-types` and `boundaries/entry-point`, so existing `eslint-disable` comments keep working), so linting prints no eslint-plugin-boundaries v7 deprecation warnings.
