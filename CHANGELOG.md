@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/pountzas/my-eslint-config/compare/v1.1.0...v1.1.1) (2026-12-11)
+
+### Bug Fixes
+
+* set an explicit React version in the Expo preset so it works on ESLint 10 ([3890240](https://github.com/pountzas/my-eslint-config/commit/38902407ab364e97f6b4e635183d970bf5f96995))
+
 ## [1.1.0](https://github.com/pountzas/my-eslint-config/compare/v1.0.2...v1.1.0) (2026-12-07)
 
 ### Features

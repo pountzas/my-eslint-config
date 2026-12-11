@@ -1,6 +1,6 @@
 {
   "name": "@pountzas/eslint-config",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Shared flat ESLint preset for React, Next.js, and Expo apps",
   "type": "module",
   "exports": {
