@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
 import { defineConfig, globalIgnores } from "eslint/config";
 import expo from "eslint-config-expo/flat.js";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -38,6 +42,28 @@ function withoutBundledReactHooks(entry) {
   return stripped;
 }
 
+/** Used when React cannot be resolved from the consumer's project. */
+const FALLBACK_REACT_VERSION = "19.0";
+
+/**
+ * Reads the React version installed in the consumer's project. eslint-plugin-react
+ * only runs its version detection (which calls the `context.getFilename()` API
+ * that ESLint 10 removed) when `settings.react.version` is "detect", so the Expo
+ * factory passes this explicit version instead.
+ * @param {string} tsconfigRootDir
+ */
+function resolveReactVersion(tsconfigRootDir) {
+  try {
+    const require = createRequire(join(tsconfigRootDir, "package.json"));
+    const { version } = JSON.parse(
+      readFileSync(require.resolve("react/package.json"), "utf8"),
+    );
+    return typeof version === "string" ? version : FALLBACK_REACT_VERSION;
+  } catch {
+    return FALLBACK_REACT_VERSION;
+  }
+}
+
 const expoConfigs = (Array.isArray(expo) ? expo : [expo]).map(
   withoutBundledReactHooks,
 );
@@ -64,6 +90,11 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
       rules: SHARED_TYPED_RULES,
     },
     createTestFilesBlock(testingLibrary.configs["flat/react"]),
+    {
+      settings: {
+        react: { version: resolveReactVersion(tsconfigRootDir) },
+      },
+    },
   );
 }
 
