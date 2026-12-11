@@ -25,6 +25,10 @@ Prefer **squash merge** so the PR title becomes the release commit, matching [po
 
 Import a factory from the package in your `eslint.config.js` and pass repo-specific paths, ignores, and boundary maps.
 
+### TypeScript declarations
+
+The package ships its own `.d.ts` files for every entry point (`.`, `./react-app`, `./next-app`, `./expo-app`, `./boundaries`), wired through `types` and the `exports` `"types"` conditions in `package.json`. A typed `eslint.config.ts` (or an `eslint.config.mjs` checked with `// @ts-check`) gets the factory option types (`tsconfigRootDir`, `nextRootDir`, `extraIgnores`, and the boundaries maps) and a `Linter.Config[]` return type with no local shim. The declarations import `Linter` from `eslint`, which is already a peer dependency.
+
 ## React Compiler
 
 The **React Compiler build plugin** is out of scope for this package. The ESLint rules from `eslint-plugin-react-hooks` v7—including those in `reactHooks.configs.flat.recommended`—work **without** installing or enabling the Compiler in your bundler. See [eslint-plugin-react-hooks](https://react.dev/reference/eslint-plugin-react-hooks).
