@@ -1,3 +1,13 @@
+## [1.2.0](https://github.com/pountzas/my-eslint-config/compare/v1.1.1...v1.2.0) (2026-12-11)
+
+### Features
+
+* ship TypeScript declarations and fail early when the Expo preset runs on ESLint 10 ([9adb674](https://github.com/pountzas/my-eslint-config/commit/9adb67494972b9f38342b6fe37cf6cbeac134846))
+
+### Bug Fixes
+
+* detect the running ESLint for the Expo ESLint 10 guard ([219d5d6](https://github.com/pountzas/my-eslint-config/commit/219d5d6c7398cf05376fea844fe20c5dbb656457))
+
 ## [1.1.1](https://github.com/pountzas/my-eslint-config/compare/v1.1.0...v1.1.1) (2026-12-11)
 
 ### Bug Fixes
