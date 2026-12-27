@@ -83,6 +83,7 @@ const next: Linter.Config[] = createNextAppConfig({
   nextRootDir: ".",
 });
 const boundaries: Linter.Config = createBoundariesConfig({
+  tsconfigRootDir: ".",
   files: ["src/**"],
   elements: [
     { type: "feature", pattern: "src/features/*" },

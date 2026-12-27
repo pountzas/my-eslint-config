@@ -57,6 +57,8 @@ export type BoundariesElement =
 
 /** Options for {@link createBoundariesConfig}. */
 export interface BoundariesConfigOptions {
+  /** Directory containing the app's tsconfig.json for resolving path aliases. */
+  tsconfigRootDir?: string;
   /** Glob patterns the boundaries rules run on. */
   files: string | string[];
   /** The app's element map (`settings["boundaries/elements"]`). */

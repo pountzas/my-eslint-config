@@ -165,6 +165,7 @@ test("createBoundariesConfig wires boundaries plugin", () => {
     entryPoints: [{ target: "feature", allow: "index.ts" }],
   });
   assert.ok(block.plugins?.boundaries);
+  assert.equal(block.settings["import/resolver"].typescript, true);
   assert.ok(block.rules?.["boundaries/element-types"]);
   assert.ok(block.rules?.["boundaries/entry-point"]);
 });

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import boundariesPlugin from "eslint-plugin-boundaries";
 
 const ENTITY_KEYS = ["element", "file", "module"];
@@ -86,6 +88,7 @@ function toEntryPointPolicy(policy) {
  *   elements: import('eslint-plugin-boundaries').Boundaries.Element[],
  *   policies: object[],
  *   entryPoints: object[],
+ *   tsconfigRootDir?: string,
  * }} options
  * @returns {import('eslint').Linter.Config}
  */
@@ -94,6 +97,7 @@ export function createBoundariesConfig({
   elements,
   policies,
   entryPoints,
+  tsconfigRootDir,
 }) {
   return {
     files: Array.isArray(files) ? files : [files],
@@ -102,6 +106,14 @@ export function createBoundariesConfig({
     },
     settings: {
       "boundaries/elements": elements,
+      "import/resolver": {
+        typescript: tsconfigRootDir
+          ? {
+              alwaysTryTypes: true,
+              project: join(tsconfigRootDir, "tsconfig.json"),
+            }
+          : true,
+      },
     },
     rules: {
       "boundaries/element-types": [

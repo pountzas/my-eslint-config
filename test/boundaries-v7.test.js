@@ -58,9 +58,9 @@ const entryPoints = [
   { target: ["shared", "core", "cache", "infra"], allow: "**" },
 ];
 
-function writeProject() {
+function writeProject(files = FILES) {
   const dir = mkdtempSync(join(tmpdir(), "boundaries-v7-"));
-  for (const [rel, text] of Object.entries(FILES)) {
+  for (const [rel, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     writeFileSync(join(dir, rel), text);
   }
@@ -121,6 +121,52 @@ test("createBoundariesConfig lints with no boundaries deprecation warnings", asy
       [],
     );
     assert.ok(value.length > 0, "fixture project is expected to have violations");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("boundaries resolve TypeScript aliases and extensionless imports", async () => {
+  const dir = writeProject({
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: { paths: { "@/*": ["./src/*"] } },
+    }),
+    "src/app/page.ts": "export const page = 1;\n",
+    "src/shared/id.ts": "export const id = 2;\n",
+    "src/lib/use.ts": [
+      'import "@/app/page";',
+      'import "../app/page";',
+      'import "@/shared/id";',
+    ].join("\n"),
+  });
+  try {
+    const block = createBoundariesConfig({
+      tsconfigRootDir: dir,
+      files: "src/**/*.ts",
+      elements: [
+        { type: "app", pattern: "src/app" },
+        { type: "shared", pattern: "src/shared" },
+        { type: "lib", pattern: "src/lib" },
+      ],
+      policies: [{ from: "lib", allow: "shared" }],
+      entryPoints: [{ target: ["app", "shared"], allow: "**" }],
+    });
+    const eslint = new ESLint({
+      cwd: dir,
+      overrideConfigFile: true,
+      overrideConfig: [block],
+    });
+    const [{ messages }] = await eslint.lintFiles(["src/lib/use.ts"]);
+    for (const { message } of messages) {
+      assert.doesNotMatch(message, /Resolve error/);
+    }
+    assert.deepEqual(
+      messages.map(({ line, ruleId }) => [line, ruleId]),
+      [
+        [1, "boundaries/element-types"],
+        [2, "boundaries/element-types"],
+      ],
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
