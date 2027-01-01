@@ -45,7 +45,7 @@ The **React Compiler build plugin** is out of scope for this package. The ESLint
 
 Official preset source: [`reactHooks.configs.flat.recommended`](https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks/README.md) (not `recommended-latest`, not `reactHooks.configs.recommended.rules`). Background: [React Compiler 1.0](https://react.dev/blog/2025/10/07/react-compiler-1).
 
-If `React.FC` is not caught by `@typescript-eslint/no-restricted-types` alone, this preset also enables a `no-restricted-syntax` selector for namespaced `React.FC` / `FunctionComponent` types. The same rule also bans vacuous `assert.ok(true)` and `expect(true)` in tests—assert the value or output the test is meant to guard instead.
+If `React.FC` is not caught by `@typescript-eslint/no-restricted-types` alone, this preset also enables a `no-restricted-syntax` selector for namespaced `React.FC` / `FunctionComponent` types. Typed `.ts`/`.tsx` tests and `**/*.test.mjs` Node contract tests ban vacuous `assert.ok(true)` and `expect(true)`—assert the value or output the test is meant to guard instead. `new RegExp("…")` with a string literal whose pattern has an empty alternation (`||`, a leading `|`, or a trailing `|`) is rejected unless the pipe is escaped (`\\|`). Import `createMjsTestFilesBlock` from the package root when you wire `.mjs` tests in a custom flat config.
 
 ## Typed TypeScript
 

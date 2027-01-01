@@ -11,10 +11,12 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
   SHARED_TYPED_RULES,
 } from "./shared-rules.js";
+import { pountzasPlugin } from "./pountzas-plugin.js";
 
 /**
  * eslint-config-expo bundles react-hooks v5; strip it so v7 flat.recommended can register.
@@ -80,6 +82,9 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
     ...expoConfigs,
     {
       files: TYPED_FILE_PATTERNS,
+      plugins: {
+        pountzas: pountzasPlugin,
+      },
       extends: [
         ...tseslint.configs.strictTypeChecked,
         ...tseslint.configs.stylisticTypeChecked,
@@ -90,6 +95,7 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
       rules: SHARED_TYPED_RULES,
     },
     createTestFilesBlock(testingLibrary.configs["flat/react"]),
+    createMjsTestFilesBlock(),
     {
       settings: {
         react: { version: resolveReactVersion(tsconfigRootDir) },

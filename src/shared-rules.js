@@ -2,6 +2,10 @@
  * @typedef {import('eslint').Linter.Config} LinterConfig
  */
 
+import globals from "globals";
+
+import { pountzasPlugin } from "./pountzas-plugin.js";
+
 const DEFAULT_IGNORES = [
   "node_modules/**",
   "dist/**",
@@ -32,6 +36,35 @@ export const MANDATORY_ERROR_RULES = {
     { prefer: "type-imports" },
   ],
 };
+
+const REACT_FC_SYNTAX_SELECTORS = [
+  {
+    selector:
+      "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FC']",
+    message: "Use a plain function and a props type instead of React.FC.",
+  },
+  {
+    selector:
+      "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FunctionComponent']",
+    message:
+      "Use a plain function and a props type instead of React.FunctionComponent.",
+  },
+];
+
+export const VACUOUS_TEST_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.type='MemberExpression'][callee.object.name='assert'][callee.computed=false][callee.property.name='ok'][arguments.0.type='Literal'][arguments.0.value=true]",
+    message:
+      "Do not assert a literal true. Assert the value or output the test is meant to guard.",
+  },
+  {
+    selector:
+      "CallExpression[callee.name='expect'][arguments.0.type='Literal'][arguments.0.value=true]",
+    message:
+      "Do not assert a literal true. Assert the value or output the test is meant to guard.",
+  },
+];
 
 export const SHARED_TYPED_RULES = {
   ...MANDATORY_ERROR_RULES,
@@ -74,32 +107,37 @@ export const SHARED_TYPED_RULES = {
   ],
   "no-restricted-syntax": [
     "error",
-    {
-      selector:
-        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FC']",
-      message:
-        "Use a plain function and a props type instead of React.FC.",
-    },
-    {
-      selector:
-        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FunctionComponent']",
-      message:
-        "Use a plain function and a props type instead of React.FunctionComponent.",
-    },
-    {
-      selector:
-        "CallExpression[callee.type='MemberExpression'][callee.object.name='assert'][callee.computed=false][callee.property.name='ok'][arguments.0.type='Literal'][arguments.0.value=true]",
-      message:
-        "Do not assert a literal true. Assert the value or output the test is meant to guard.",
-    },
-    {
-      selector:
-        "CallExpression[callee.name='expect'][arguments.0.type='Literal'][arguments.0.value=true]",
-      message:
-        "Do not assert a literal true. Assert the value or output the test is meant to guard.",
-    },
+    ...REACT_FC_SYNTAX_SELECTORS,
+    ...VACUOUS_TEST_SELECTORS,
   ],
+  "pountzas/no-empty-regex-alternation": "error",
 };
+
+export const MJS_TEST_FILE_PATTERNS = ["**/*.test.mjs"];
+
+/** Rules shared by typed tests and Node `.test.mjs` contract tests (no type-checking). */
+export const VACUOUS_AND_REGEX_TEST_RULES = {
+  "no-restricted-syntax": ["error", ...VACUOUS_TEST_SELECTORS],
+  "pountzas/no-empty-regex-alternation": "error",
+};
+
+/**
+ * @returns {LinterConfig}
+ */
+export function createMjsTestFilesBlock() {
+  return {
+    files: MJS_TEST_FILE_PATTERNS,
+    plugins: {
+      pountzas: pountzasPlugin,
+    },
+    languageOptions: {
+      ecmaVersion: 2020,
+      sourceType: "module",
+      globals: globals.node,
+    },
+    rules: VACUOUS_AND_REGEX_TEST_RULES,
+  };
+}
 
 /** @type {Record<string, import('eslint').Linter.RuleEntry>} */
 const TEST_RELAXATION_RULES = {
