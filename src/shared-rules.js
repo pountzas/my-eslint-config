@@ -54,7 +54,7 @@ const REACT_FC_SYNTAX_SELECTORS = [
 const PROMISE_VOID_IN_CALLBACK_SELECTORS = [
   {
     selector:
-      "CallExpression[callee.property.name=/^(then|catch|finally)$/] :matches(ArrowFunctionExpression, FunctionExpression) UnaryExpression[operator='void']",
+      "CallExpression[callee.property.name=/^(then|catch|finally)$/] > :matches(ArrowFunctionExpression, FunctionExpression) UnaryExpression[operator='void']",
     message:
       "Do not mark a nested promise with void inside a .then, .catch, or .finally callback. Return the promise so the chain waits for it (this may flag intentional void—prefer return when recovery must finish before the chain continues).",
   },
