@@ -172,7 +172,7 @@ export const FIXTURE_LINT_CASES = [
     expectedCount: 2,
   },
   {
-    file: "ok-dialog-ref.tsx",
+    file: "ok-dialog-ref.test.tsx",
     config: "eslint.config.js",
     errorCount: 0,
   },
