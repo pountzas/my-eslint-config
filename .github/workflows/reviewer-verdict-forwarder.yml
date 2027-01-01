@@ -1,0 +1,95 @@
+# Forwards only real Reviewer verdict pull_request_review events to Coder's webhook.
+# Empty-body COMMENTED thread replies and other noise exit 0 without POSTing.
+#
+# pull_request_review workflows are registered from the repository default branch
+# (main here), so forwarding is live only after promotion to main. Until then
+# Coder's listener still receives raw GitHub review events.
+name: Reviewer verdict forwarder
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Forward review to Coder
+        env:
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_ID: ${{ github.event.review.id }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+          HEAD_SHA: ${{ github.event.review.commit_id }}
+          CODER_REVIEW_WEBHOOK_SECRET: ${{ secrets.CODER_REVIEW_WEBHOOK_SECRET }}
+          WEBHOOK_URL: ${{ vars.CODER_REVIEW_WEBHOOK_URL }}
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+
+          decision="$(node .github/workflows/reviewer-verdict-forwarder.logic.mjs decision)"
+          if [ "$decision" != "forward" ]; then
+            echo "Review is not forwardable; skipping Coder webhook."
+            exit 0
+          fi
+
+          if [ -z "${CODER_REVIEW_WEBHOOK_SECRET:-}" ]; then
+            echo "::error::CODER_REVIEW_WEBHOOK_SECRET is not set; cannot forward Reviewer verdict."
+            exit 1
+          fi
+          if [ -z "${WEBHOOK_URL:-}" ]; then
+            echo "::error::CODER_REVIEW_WEBHOOK_URL is not set; cannot forward Reviewer verdict."
+            exit 1
+          fi
+
+          body_file="$(mktemp)"
+          resp_file="$(mktemp)"
+          trap 'rm -f "$body_file" "$resp_file"' EXIT
+
+          node .github/workflows/reviewer-verdict-forwarder.logic.mjs payload > "$body_file"
+          echo "Forwarding review ${REVIEW_ID} for ${REPO}#${PR_NUMBER}."
+
+          curl_rc=0
+          http_code="$(curl --max-time 30 -sS \
+            --retry 2 --retry-delay 5 --retry-connrefused \
+            -o "$resp_file" \
+            -w '%{http_code}' \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${CODER_REVIEW_WEBHOOK_SECRET}" \
+            --data-binary @"$body_file" \
+            "$WEBHOOK_URL")" || curl_rc=$?
+
+          if [ "$curl_rc" -ne 0 ]; then
+            echo "::error::Coder review webhook POST failed (curl exit ${curl_rc})."
+            exit 1
+          fi
+
+          case "$http_code" in
+            2??)
+              echo "Coder review webhook accepted the review (HTTP ${http_code})."
+              cat "$resp_file"
+              echo
+              ;;
+            *)
+              echo "::error::Coder review webhook returned HTTP ${http_code}, not a 2xx status."
+              cat "$resp_file"
+              echo
+              exit 1
+              ;;
+          esac
