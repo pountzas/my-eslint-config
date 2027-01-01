@@ -147,6 +147,40 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     errorCount: 0,
   },
+  {
+    file: "bad-void-promise-callbacks.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "Return the promise",
+    expectedCount: 3,
+  },
+  {
+    file: "ok-void-in-receiver-callback.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-return-promise-from-catch.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-top-level-void-promise.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "bad-dialog-open.tsx",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "showModal()",
+    expectedCount: 2,
+  },
+  {
+    file: "ok-dialog-ref.test.tsx",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
 ];
 
 /** @param {string} configFileName */

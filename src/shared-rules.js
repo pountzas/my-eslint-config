@@ -51,6 +51,24 @@ const REACT_FC_SYNTAX_SELECTORS = [
   },
 ];
 
+const PROMISE_VOID_IN_CALLBACK_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(then|catch|finally)$/] > :matches(ArrowFunctionExpression, FunctionExpression) UnaryExpression[operator='void']",
+    message:
+      "Do not mark a nested promise with void inside a .then, .catch, or .finally callback. Return the promise so the chain waits for it (this may flag intentional void—prefer return when recovery must finish before the chain continues).",
+  },
+];
+
+const DIALOG_OPEN_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name='dialog'] > JSXAttribute[name.name='open']",
+    message:
+      "Do not use the open attribute on <dialog>. Call showModal() on a ref when you need a modal dialog.",
+  },
+];
+
 export const VACUOUS_TEST_SELECTORS = [
   {
     selector:
@@ -109,6 +127,8 @@ export const SHARED_TYPED_RULES = {
     "error",
     ...REACT_FC_SYNTAX_SELECTORS,
     ...VACUOUS_TEST_SELECTORS,
+    ...PROMISE_VOID_IN_CALLBACK_SELECTORS,
+    ...DIALOG_OPEN_SELECTORS,
   ],
   "pountzas/no-empty-regex-alternation": "error",
 };
