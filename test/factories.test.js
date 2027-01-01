@@ -12,7 +12,11 @@ import { createBoundariesConfig } from "../src/boundaries.js";
 import { createExpoAppConfig } from "../src/expo-app.js";
 import { createNextAppConfig } from "../src/next-app.js";
 import { createReactAppConfig } from "../src/react-app.js";
-import { MANDATORY_ERROR_RULES, ruleSeverity } from "../src/shared-rules.js";
+import {
+  MANDATORY_ERROR_RULES,
+  MJS_TEST_FILE_PATTERNS,
+  ruleSeverity,
+} from "../src/shared-rules.js";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = dirname(testDir);
@@ -240,6 +244,32 @@ test("test files receive testing-library flat/react config", () => {
   assert.ok(
     Object.keys(rules).some((key) => key.startsWith("testing-library/")),
     "test block should include testing-library rules",
+  );
+});
+
+test("createReactAppConfig applies vacuous and regex rules to .test.mjs", () => {
+  const configs = createReactAppConfig({ tsconfigRootDir });
+  const mjsBlock = configs.find((entry) => {
+    const patterns = flattenFilePatterns(entry.files);
+    return patterns.some((pattern) => pattern === MJS_TEST_FILE_PATTERNS[0]);
+  });
+  assert.ok(mjsBlock, "expected a config block for *.test.mjs");
+  assert.equal(
+    ruleSeverity(mjsBlock.rules, "pountzas/no-empty-regex-alternation"),
+    "error",
+  );
+  const syntax = mjsBlock.rules?.["no-restricted-syntax"];
+  assert.ok(Array.isArray(syntax));
+  const selectors = syntax.slice(1);
+  assert.ok(
+    selectors.some(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        "selector" in item &&
+        String(item.selector).includes("assert"),
+    ),
+    "mjs block should ban vacuous assert.ok(true)",
   );
 });
 

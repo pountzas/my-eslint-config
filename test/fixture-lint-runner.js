@@ -110,6 +110,23 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     errorCount: 0,
   },
+  {
+    file: "bad-vacuous-mjs.test.mjs",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "Assert the value or output",
+  },
+  {
+    file: "bad-empty-regex-alt.test.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "pountzas/no-empty-regex-alternation",
+    expectedMessageIncludes: "empty alternation",
+  },
+  {
+    file: "ok-regex-alt.test.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
 ];
 
 /** @param {string} configFileName */
