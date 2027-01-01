@@ -21,6 +21,26 @@ Use the same toolchain pin as the existing job (for example `1.96.0` or `stable`
 
 For a virtual workspace, run these from the workspace root with the same flags your crate layout needs (`--workspace`, `--all-targets`, etc.). For an excluded Tauri crate, add a second job or steps rooted at that crate directory.
 
+## Blanket Clippy allows
+
+Optional guardrail for agents that add module-wide cast allows or unreasoned crate-level `allow` attributes. It does **not** replace Clippy or `allow_attributes_without_reason`; it catches two high-risk patterns called out in [`README.md`](README.md#allow-attributes).
+
+In **this** repo the script lives at [`rust/scripts/check_clippy_allow_scope.py`](scripts/check_clippy_allow_scope.py). Copy that file into each consumer repo (for example `scripts/check_clippy_allow_scope.py`) and wire the step below.
+
+The script walks `*.rs` under a crate root (paths relative to that root), skips only `target/` and `tests/` **directories under the scan root**, and:
+
+1. In `lib.rs` / `main.rs` only: parses full `#[allow(...)]` / `#[expect(...)]` attributes (including multi-line and stacked `#[cfg(...)]` between them). Fails when any attribute contains `clippy::cast_` and the next significant item is `mod` / `pub mod` / `pub(crate) mod` / etc.
+2. In non-test sources: fails on `#![allow(...)]` (including indented inner attrs) without `reason =` inside the attribute brackets (`//` comments are stripped for parsing; trailing `//` on the closing line does not count).
+3. Skips files under a `tests/` directory so integration tests may keep a single reasoned `#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic, reason = "...")]` header.
+4. Does not flag item-level `#[allow(..., reason = "...")]` on functions unless they sit directly above a `mod` with a cast lint (for example `#[allow(clippy::too_many_lines, reason = "...")]` on `pub fn run()` is fine).
+
+Consumer workflow step (Tauri `src-tauri`; change the path for workspace layouts):
+
+```yaml
+- name: Blanket Clippy allows
+  run: python3 scripts/check_clippy_allow_scope.py src-tauri
+```
+
 ## cargo-deny
 
 Use `command: check` (the action default) so advisories, bans, licenses, and sources all run. Keep existing `cargo audit` jobs; do not replace them with this snippet alone.
