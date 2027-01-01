@@ -11,10 +11,12 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
   SHARED_TYPED_RULES,
 } from "./shared-rules.js";
+import { pountzasPlugin } from "./pountzas-plugin.js";
 
 /**
  * Flat ESLint preset for Next.js apps using @next/eslint-plugin-next directly.
@@ -31,6 +33,9 @@ export function createNextAppConfig({
     globalIgnores(createBaseIgnores(extraIgnores)),
     {
       files: TYPED_FILE_PATTERNS,
+      plugins: {
+        pountzas: pountzasPlugin,
+      },
       extends: [
         js.configs.recommended,
         ...tseslint.configs.strictTypeChecked,
@@ -56,6 +61,7 @@ export function createNextAppConfig({
       rules: SHARED_TYPED_RULES,
     },
     createTestFilesBlock(testingLibrary.configs["flat/react"]),
+    createMjsTestFilesBlock(),
   );
 }
 
