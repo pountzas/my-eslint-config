@@ -69,7 +69,7 @@ For Vite and Tauri web UIs. Builds on:
 
 Test files matching `**/*.{test,spec}.{ts,tsx}` and `__tests__` trees also spread [`testingLibrary.configs['flat/react']`](https://github.com/testing-library/eslint-plugin-testing-library/blob/main/README.md).
 
-**Error-level rules (among others):** `react-hooks/exhaustive-deps`, `react-hooks/set-state-in-effect`, `react-hooks/set-state-in-render`, `react-hooks/refs`, `react-hooks/static-components`, `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/switch-exhaustiveness-check`, `@typescript-eslint/consistent-type-imports`, and `@typescript-eslint/no-restricted-types` (bans `React.FC` and `React.FunctionComponent`—use a plain function and a props type instead).
+**Error-level rules (among others):** `react-hooks/exhaustive-deps`, `react-hooks/set-state-in-effect`, `react-hooks/set-state-in-render`, `react-hooks/refs`, `react-hooks/static-components`, `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/no-unsafe-type-assertion` (bans narrowing `as` / angle-bracket casts in app code; off in test files), `@typescript-eslint/switch-exhaustiveness-check`, `@typescript-eslint/consistent-type-imports`, and `@typescript-eslint/no-restricted-types` (bans `React.FC` and `React.FunctionComponent`—use a plain function and a props type instead).
 
 ### `createNextAppConfig({ tsconfigRootDir, nextRootDir })`
 
