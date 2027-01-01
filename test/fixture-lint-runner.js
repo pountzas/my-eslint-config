@@ -152,7 +152,12 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     expectedRuleId: "no-restricted-syntax",
     expectedMessageIncludes: "Return the promise",
-    expectedCount: 2,
+    expectedCount: 3,
+  },
+  {
+    file: "ok-void-in-receiver-callback.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
   },
   {
     file: "ok-return-promise-from-catch.ts",

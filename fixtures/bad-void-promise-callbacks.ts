@@ -10,3 +10,9 @@ export function voidInsideThen(): void {
     void Promise.resolve();
   });
 }
+
+export function voidInsideFinally(): void {
+  Promise.resolve().finally(function () {
+    void Promise.resolve();
+  });
+}
