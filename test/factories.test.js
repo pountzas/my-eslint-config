@@ -210,6 +210,13 @@ test("README says createBoundariesConfig returns one object", () => {
   );
 });
 
+test("README documents lint-staged with --max-warnings 0 and --no-warn-ignored", () => {
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  assert.match(readme, /lint-staged/i);
+  assert.match(readme, /--max-warnings 0/);
+  assert.match(readme, /--no-warn-ignored/);
+});
+
 test("test files receive testing-library flat/react config", () => {
   const configs = createReactAppConfig({ tsconfigRootDir });
   const rules = collectTestFileRules(configs);
