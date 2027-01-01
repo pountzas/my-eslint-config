@@ -25,106 +25,16 @@ For a virtual workspace, run these from the workspace root with the same flags y
 
 Optional guardrail for agents that add module-wide cast allows or unreasoned crate-level `allow` attributes. It does **not** replace Clippy or `allow_attributes_without_reason`; it catches two high-risk patterns called out in [`README.md`](README.md#allow-attributes).
 
-Copy `scripts/check_clippy_allow_scope.py` into the consumer repo (path is up to you; adjust the workflow step). The script walks `*.rs` under a crate root (default `.`), skips `target/`, and:
+In **this** repo the script lives at [`rust/scripts/check_clippy_allow_scope.py`](scripts/check_clippy_allow_scope.py). Copy that file into each consumer repo (for example `scripts/check_clippy_allow_scope.py`) and wire the step below.
 
-1. In `lib.rs` / `main.rs` only: fails when a line matches `#[allow(clippy::cast` and the next non-empty line is a `mod` item (module-level cast suppression).
-2. In non-test sources: fails on `#![allow(...)]` without `reason =` anywhere in the attribute (multi-line attributes included).
-3. Skips paths under a `tests/` directory so integration tests may keep a single reasoned `#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic, reason = "...")]` header.
-4. Does not inspect item-level `#[allow(..., reason = "...")]` on functions or statements (for example `#[allow(clippy::too_many_lines, reason = "...")]` on `pub fn run()`).
+The script walks `*.rs` under a crate root (paths relative to that root), skips only `target/` and `tests/` **directories under the scan root**, and:
 
-```python
-#!/usr/bin/env python3
-"""CI guard: module-level cast allows and unreasoned inner allow attributes."""
-from __future__ import annotations
+1. In `lib.rs` / `main.rs` only: parses full `#[allow(...)]` / `#[expect(...)]` attributes (including multi-line and stacked `#[cfg(...)]` between them). Fails when any attribute contains `clippy::cast_` and the next significant item is `mod` / `pub mod` / `pub(crate) mod` / etc.
+2. In non-test sources: fails on `#![allow(...)]` (including indented inner attrs) without `reason =` inside the attribute brackets (`//` comments are stripped for parsing; trailing `//` on the closing line does not count).
+3. Skips files under a `tests/` directory so integration tests may keep a single reasoned `#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic, reason = "...")]` header.
+4. Does not flag item-level `#[allow(..., reason = "...")]` on functions unless they sit directly above a `mod` with a cast lint (for example `#[allow(clippy::too_many_lines, reason = "...")]` on `pub fn run()` is fine).
 
-import re
-import sys
-from pathlib import Path
-
-CAST_ALLOW = re.compile(r"#\s*\[\s*allow\s*\(\s*clippy::cast", re.IGNORECASE)
-MOD_LINE = re.compile(r"^\s*mod\s+")
-INNER_ALLOW = re.compile(r"^#!\s*\[\s*allow\s*\(", re.IGNORECASE)
-REASON = re.compile(r"\breason\s*=")
-
-
-def is_under_tests(path: Path) -> bool:
-    return "tests" in path.parts
-
-
-def next_nonempty(lines: list[str], start: int) -> int | None:
-    for j in range(start, len(lines)):
-        if lines[j].strip():
-            return j
-    return None
-
-
-def inner_allow_blocks(lines: list[str]) -> list[tuple[int, str]]:
-    blocks: list[tuple[int, str]] = []
-    i = 0
-    while i < len(lines):
-        if not INNER_ALLOW.match(lines[i]):
-            i += 1
-            continue
-        start = i
-        parts = [lines[i]]
-        while i < len(lines) and not parts[-1].rstrip().endswith("]"):
-            i += 1
-            if i >= len(lines):
-                break
-            parts.append(lines[i])
-        blocks.append((start + 1, "\n".join(parts)))
-        i += 1
-    return blocks
-
-
-def scan_file(path: Path) -> list[str]:
-    text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    errors: list[str] = []
-
-    if path.name in ("lib.rs", "main.rs"):
-        for i, line in enumerate(lines):
-            if not CAST_ALLOW.search(line):
-                continue
-            nxt = next_nonempty(lines, i + 1)
-            if nxt is not None and MOD_LINE.match(lines[nxt]):
-                errors.append(
-                    f"{path}:{i + 1}: #[allow(clippy::cast*)] must not apply to the next `mod`"
-                )
-
-    if not is_under_tests(path):
-        for line_no, block in inner_allow_blocks(lines):
-            if not REASON.search(block):
-                errors.append(
-                    f"{path}:{line_no}: unreasoned #![allow(...)] in non-test source"
-                )
-
-    return errors
-
-
-def main() -> int:
-    roots = [Path(p) for p in sys.argv[1:]] or [Path(".")]
-    errors: list[str] = []
-    for root in roots:
-        root = root.resolve()
-        for path in sorted(root.rglob("*.rs")):
-            if "target" in path.parts:
-                continue
-            errors.extend(scan_file(path))
-
-    if errors:
-        for msg in errors:
-            print(msg, file=sys.stderr)
-        return 1
-    print("check_clippy_allow_scope: ok")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-```
-
-Workflow step (Tauri `src-tauri`; change the path for workspace layouts):
+Consumer workflow step (Tauri `src-tauri`; change the path for workspace layouts):
 
 ```yaml
 - name: Blanket Clippy allows

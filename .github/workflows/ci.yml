@@ -28,6 +28,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Rust Clippy allow-scope script
+        run: python3 -m unittest scripts/test_check_clippy_allow_scope.py
+
   eslint-10:
     runs-on: ubuntu-latest
     steps:
