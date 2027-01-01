@@ -35,7 +35,7 @@ When `lint-staged` runs ESLint on staged paths, pass **`--no-warn-ignored`** tog
 
 ```json
 {
-  "*.{js,mjs,cjs,ts,tsx}": "eslint --max-warnings 0"
+  "*.{js,mjs,cjs,ts,tsx}": "eslint --max-warnings 0 --no-warn-ignored"
 }
 ```
 
