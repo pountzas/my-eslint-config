@@ -115,8 +115,7 @@ export const SHARED_TYPED_RULES = {
 
 export const MJS_TEST_FILE_PATTERNS = ["**/*.test.mjs"];
 
-/** Rules shared by typed tests and Node `.test.mjs` contract tests (no type-checking). */
-export const VACUOUS_AND_REGEX_TEST_RULES = {
+const VACUOUS_AND_REGEX_TEST_RULES = {
   "no-restricted-syntax": ["error", ...VACUOUS_TEST_SELECTORS],
   "pountzas/no-empty-regex-alternation": "error",
 };
