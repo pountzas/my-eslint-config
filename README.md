@@ -29,6 +29,16 @@ Import a factory from the package in your `eslint.config.js` and pass repo-speci
 
 The package ships its own `.d.ts` files for every entry point (`.`, `./react-app`, `./next-app`, `./expo-app`, `./boundaries`), wired through `types` and the `exports` `"types"` conditions in `package.json`. A typed `eslint.config.ts` (or an `eslint.config.mjs` checked with `// @ts-check`) gets the factory option types (`tsconfigRootDir`, `nextRootDir`, `extraIgnores`, and the boundaries maps) and a `Linter.Config[]` return type with no local shim. The declarations import `Linter` from `eslint`, which is already a peer dependency.
 
+## Pre-commit / lint-staged
+
+When `lint-staged` runs ESLint on staged paths, pass **`--no-warn-ignored`** together with **`--max-warnings 0`**. Flat config treats a staged file that matches `ignores` as a warning; that warning counts against `--max-warnings 0` and blocks the commit even though the file is not linted.
+
+```json
+{
+  "*.{js,mjs,cjs,ts,tsx}": "eslint --max-warnings 0 --no-warn-ignored"
+}
+```
+
 ## React Compiler
 
 The **React Compiler build plugin** is out of scope for this package. The ESLint rules from `eslint-plugin-react-hooks` v7—including those in `reactHooks.configs.flat.recommended`—work **without** installing or enabling the Compiler in your bundler. See [eslint-plugin-react-hooks](https://react.dev/reference/eslint-plugin-react-hooks).

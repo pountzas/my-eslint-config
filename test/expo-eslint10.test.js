@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import process from "node:process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -10,7 +11,12 @@ const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const ESLINT_10 = "eslint@10";
 
 function run(command, args, cwd) {
-  return spawnSync(command, args, { cwd, encoding: "utf8", timeout: 240_000 });
+  return spawnSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    timeout: 240_000,
+    shell: process.platform === "win32",
+  });
 }
 
 /** Packs this repo and installs the tarball next to ESLint 10 in a temp consumer. */
