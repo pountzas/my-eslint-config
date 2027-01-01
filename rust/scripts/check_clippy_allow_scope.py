@@ -111,6 +111,12 @@ def scan_lib_main_cast_before_mod(lines: list[str], path: Path) -> list[str]:
     return errors
 
 
+def inner_allow_has_reason(block: str) -> bool:
+    """True when ``reason =`` appears inside the attribute (``//`` stripped per line)."""
+    code_text = "\n".join(code_portion(line) for line in block.splitlines())
+    return bool(REASON.search(code_text))
+
+
 def inner_allow_blocks(lines: list[str]) -> list[tuple[int, str]]:
     blocks: list[tuple[int, str]] = []
     i = 0
@@ -132,7 +138,7 @@ def scan_inner_allows(
 
     errors: list[str] = []
     for line_no, block in inner_allow_blocks(lines):
-        if not REASON.search(block):
+        if not inner_allow_has_reason(block):
             errors.append(f"{path}:{line_no}: unreasoned #![allow(...)] in non-test source")
     return errors
 
