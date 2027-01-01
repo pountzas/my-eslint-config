@@ -8,15 +8,25 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const npmCli =
+  process.env.npm_execpath ??
+  (process.platform === "win32"
+    ? join(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js")
+    : join(dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"));
 const ESLINT_10 = "eslint@10";
 
+/** @param {string} command @param {string[]} args @param {string} cwd */
 function run(command, args, cwd) {
-  return spawnSync(command, args, {
-    cwd,
-    encoding: "utf8",
-    timeout: 240_000,
-    shell: process.platform === "win32",
-  });
+  const options = { cwd, encoding: "utf8", timeout: 240_000, shell: false };
+  if (command === "npm") {
+    return spawnSync(process.execPath, [npmCli, ...args], options);
+  }
+  const normalized = command.replace(/\\/g, "/");
+  if (normalized.endsWith("/.bin/eslint")) {
+    const eslintJs = join(dirname(command), "..", "eslint", "bin", "eslint.js");
+    return spawnSync(process.execPath, [eslintJs, ...args], options);
+  }
+  return spawnSync(command, args, options);
 }
 
 /** Packs this repo and installs the tarball next to ESLint 10 in a temp consumer. */

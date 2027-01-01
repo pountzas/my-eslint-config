@@ -210,11 +210,28 @@ test("README says createBoundariesConfig returns one object", () => {
   );
 });
 
+/** @param {string} readme */
+function readmeLintStagedJsonFence(readme) {
+  const heading = "## Pre-commit / lint-staged";
+  const start = readme.indexOf(heading);
+  assert.notEqual(start, -1, "README must include a lint-staged section");
+  const after = readme.slice(start + heading.length);
+  const nextHeading = after.search(/\n## /);
+  const section = nextHeading === -1 ? after : after.slice(0, nextHeading);
+  const match = section.match(/```json\s*\r?\n([\s\S]*?)\r?\n```/);
+  assert.ok(match, "lint-staged section must include a json code block");
+  return match[1];
+}
+
 test("README documents lint-staged with --max-warnings 0 and --no-warn-ignored", () => {
   const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
   assert.match(readme, /lint-staged/i);
-  assert.match(readme, /--max-warnings 0/);
-  assert.match(readme, /--no-warn-ignored/);
+  const fence = readmeLintStagedJsonFence(readme);
+  assert.match(
+    fence,
+    /eslint --max-warnings 0 --no-warn-ignored/,
+    "lint-staged snippet must run eslint --max-warnings 0 --no-warn-ignored",
+  );
 });
 
 test("test files receive testing-library flat/react config", () => {
