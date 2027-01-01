@@ -88,6 +88,13 @@ class CheckClippyAllowScopeTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("unreasoned", errors[0])
 
+    def test_inner_allow_reason_in_trailing_comment_does_not_count(self) -> None:
+        self.write(
+            "src/lib.rs",
+            '#![allow(clippy::panic)] // reason = "x"\n',
+        )
+        self.assertEqual(len(self.scan()), 1)
+
     def test_inner_allow_reason_on_later_line_fails(self) -> None:
         self.write(
             "build.rs",
