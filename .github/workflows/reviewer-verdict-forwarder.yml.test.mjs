@@ -122,7 +122,10 @@ function writeEvent(dir, review) {
   return eventPath
 }
 
-function runForwarder({ scenario = 'ok', review, secret = STUB_SECRET, webhookUrl = 'https://example.invalid/hook' }) {
+function runForwarderAtCheckout(
+  checkoutRoot,
+  { scenario = 'ok', review, secret = STUB_SECRET, webhookUrl = 'https://example.invalid/hook' },
+) {
   const dir = mkdtempSync(join(tmpdir(), 'verdict-forwarder-test-'))
   try {
     mkdirSync(join(dir, 'bin'))
@@ -132,7 +135,6 @@ function runForwarder({ scenario = 'ok', review, secret = STUB_SECRET, webhookUr
       buildWindowsCurlExe(join(dir, 'bin', 'curl.exe'))
     }
 
-    const repoRoot = join(here, '..', '..')
     const eventPath = writeEvent(dir, review)
     const binDir = join(dir, 'bin')
     const nodeDir = dirname(process.execPath)
@@ -143,10 +145,10 @@ function runForwarder({ scenario = 'ok', review, secret = STUB_SECRET, webhookUr
             'shopt -s expand_aliases',
             `export PATH="${pathForBash(nodeDir)}:${pathForBash(binDir)}:$PATH"`,
             `alias curl='${pathForBash(join(binDir, 'curl.exe'))}'`,
-            `cd '${pathForBash(repoRoot)}'`,
+            `cd '${pathForBash(checkoutRoot)}'`,
             '',
           ].join('\n')
-        : `export PATH="${nodeDir}:$PATH"\ncd '${repoRoot}'\n`
+        : `export PATH="${nodeDir}:$PATH"\ncd '${checkoutRoot}'\n`
     writeFileSync(join(dir, 'step.sh'), stepPreamble + stepBody)
     const bash =
       platform() === 'win32' && process.env.ProgramFiles
@@ -174,6 +176,20 @@ function runForwarder({ scenario = 'ok', review, secret = STUB_SECRET, webhookUr
     return { code: res.status, output }
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function runForwarder(options) {
+  return runForwarderAtCheckout(join(here, '..', '..'), options)
+}
+
+function runForwarderWithoutLogic(options) {
+  const checkout = mkdtempSync(join(tmpdir(), 'verdict-forwarder-checkout-'))
+  try {
+    mkdirSync(join(checkout, '.github', 'workflows'), { recursive: true })
+    return runForwarderAtCheckout(checkout, options)
+  } finally {
+    rmSync(checkout, { recursive: true, force: true })
   }
 }
 
@@ -224,6 +240,14 @@ test('buildWebhookPayload shape', () => {
     state: 'approved',
     head_sha: 'abc',
   })
+})
+
+test('forwarder skips with notice when default-branch checkout has no logic module', () => {
+  const { code, output } = runForwarderWithoutLogic({
+    review: { id: 9, state: 'approved', body: '', commit_id: 'a'.repeat(40) },
+  })
+  assert.equal(code, 0, output)
+  assert.match(output, /::notice::.*logic.*default branch/i)
 })
 
 test('forwarder skips POST when review is not forwardable', () => {
