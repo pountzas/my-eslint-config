@@ -18,6 +18,12 @@ const repoRoot = dirname(testDir);
  *       config: string;
  *       expectedRuleId: string;
  *       expectedMessageIncludes?: string;
+ *       expectedCount?: number;
+ *     }
+ *   | {
+ *       file: string;
+ *       config: string;
+ *       expectedRuleCounts: Record<string, number>;
  *     }
  *   | {
  *       file: string;
@@ -113,17 +119,31 @@ export const FIXTURE_LINT_CASES = [
   {
     file: "bad-vacuous-mjs.test.mjs",
     config: "eslint.config.js",
-    expectedRuleId: "no-restricted-syntax",
-    expectedMessageIncludes: "Assert the value or output",
+    expectedRuleCounts: {
+      "no-restricted-syntax": 2,
+      "pountzas/no-empty-regex-alternation": 1,
+    },
   },
   {
     file: "bad-empty-regex-alt.test.ts",
     config: "eslint.config.js",
     expectedRuleId: "pountzas/no-empty-regex-alternation",
     expectedMessageIncludes: "empty alternation",
+    expectedCount: 3,
+  },
+  {
+    file: "bad-regexp-call.test.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "pountzas/no-empty-regex-alternation",
+    expectedMessageIncludes: "empty alternation",
   },
   {
     file: "ok-regex-alt.test.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-mjs-top-level-await.test.mjs",
     config: "eslint.config.js",
     errorCount: 0,
   },
@@ -176,12 +196,31 @@ export async function assertFixtureCase(caseRow) {
       matching.length > 0,
       `fixtures/${caseRow.file} should report ${caseRow.expectedRuleId}`,
     );
+    if ("expectedCount" in caseRow && caseRow.expectedCount !== undefined) {
+      assert.equal(
+        matching.length,
+        caseRow.expectedCount,
+        `fixtures/${caseRow.file} should report ${caseRow.expectedRuleId} exactly ${caseRow.expectedCount} time(s)`,
+      );
+    }
     if ("expectedMessageIncludes" in caseRow && caseRow.expectedMessageIncludes) {
       assert.ok(
         matching.some((message) =>
           (message.message ?? "").includes(caseRow.expectedMessageIncludes),
         ),
         `fixtures/${caseRow.file} should include message text "${caseRow.expectedMessageIncludes}" on ${caseRow.expectedRuleId}`,
+      );
+    }
+    return;
+  }
+
+  if ("expectedRuleCounts" in caseRow) {
+    for (const [ruleId, count] of Object.entries(caseRow.expectedRuleCounts)) {
+      const hits = messages.filter((message) => message.ruleId === ruleId);
+      assert.equal(
+        hits.length,
+        count,
+        `fixtures/${caseRow.file} should report ${ruleId} exactly ${count} time(s), got ${hits.length}`,
       );
     }
     return;

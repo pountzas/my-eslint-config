@@ -247,8 +247,8 @@ test("test files receive testing-library flat/react config", () => {
   );
 });
 
-test("createReactAppConfig applies vacuous and regex rules to .test.mjs", () => {
-  const configs = createReactAppConfig({ tsconfigRootDir });
+/** @param {import('eslint').Linter.Config[]} configs */
+function assertMjsVacuousAndRegexBlock(configs) {
   const mjsBlock = configs.find((entry) => {
     const patterns = flattenFilePatterns(entry.files);
     return patterns.some((pattern) => pattern === MJS_TEST_FILE_PATTERNS[0]);
@@ -271,6 +271,14 @@ test("createReactAppConfig applies vacuous and regex rules to .test.mjs", () => 
     ),
     "mjs block should ban vacuous assert.ok(true)",
   );
+}
+
+test("app factories apply vacuous and regex rules to .test.mjs", () => {
+  assertMjsVacuousAndRegexBlock(createReactAppConfig({ tsconfigRootDir }));
+  assertMjsVacuousAndRegexBlock(
+    createNextAppConfig({ tsconfigRootDir, nextRootDir: tsconfigRootDir }),
+  );
+  assertMjsVacuousAndRegexBlock(createExpoAppConfig({ tsconfigRootDir }));
 });
 
 test("createExpoAppConfig ends with an explicit settings.react.version (never \"detect\")", () => {

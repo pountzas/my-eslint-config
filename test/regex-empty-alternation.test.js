@@ -12,6 +12,8 @@ test("hasEmptyRegexAlternation flags empty alternation branches", () => {
 test("hasEmptyRegexAlternation allows valid alternation and escaped pipes", () => {
   assert.equal(hasEmptyRegexAlternation("a|b"), false);
   assert.equal(hasEmptyRegexAlternation("a\\|\\|b"), false);
+  assert.equal(hasEmptyRegexAlternation("a\\|"), false);
+  assert.equal(hasEmptyRegexAlternation("x\\||y"), false);
   assert.equal(hasEmptyRegexAlternation("[|]"), false);
   assert.equal(hasEmptyRegexAlternation("a[|]b"), false);
 });
