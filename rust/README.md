@@ -19,9 +19,24 @@ Cargo cannot inherit `[lints]` across repositories. Within one workspace, member
 | `clippy.toml` | Test allowances only (`allow-*-in-tests`); add other allows next to code with a one-line reason |
 | `rustfmt.toml` | Stable rustfmt options ([docs](https://rust-lang.github.io/rustfmt/?version=stable)) |
 | `deny.toml` | Starter [cargo-deny](https://embarkstudios.github.io/cargo-deny/checks/cfg.html) config — run `cargo deny check licenses` in the consumer repo and trim `[licenses].allow` to what you actually ship |
-| `ci-snippets.md` | Workflow fragments for `cargo fmt --check`, Clippy, and `cargo-deny-action` |
+| `ci-snippets.md` | Workflow fragments for `cargo fmt --check`, Clippy, optional blanket-allow checks, and `cargo-deny-action` |
 
 Clippy groups and cherry-picked lints: [Clippy lints](https://doc.rust-lang.org/clippy/lints.html), [usage](https://doc.rust-lang.org/clippy/usage.html).
+
+## Allow attributes
+
+Strict Clippy in `lints.Cargo.toml` is intentional. When a lint fires, fix the code first; do not silence a whole module or file.
+
+1. **Casts** — Prefer `TryFrom` / `try_into` and explicit bounds instead of `as` casts. Do not put `#[allow(clippy::cast_*)]` (or any cast lint allow) on a `mod` declaration or on a parent module; that exempts every future cast in the module, including on untrusted input.
+2. **Scope** — Put `#[expect(lint, reason = "...")]` or `#[allow(lint, reason = "...")]` on the smallest item that needs it (one function, one statement, or one `match` arm). Rust requires `reason` on `expect`; use an equally specific reason on `allow` so reviewers see why the lint stays suppressed.
+3. **Crate roots** — Avoid `#![allow(...)]` on `lib.rs` / `main.rs` without a `reason`. In integration tests under `tests/`, a single reasoned header such as `#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic, reason = "...")]` is acceptable when the test crate genuinely needs those APIs.
+4. **Tests** — `clippy.toml` already allows `unwrap` / `expect` / `panic` / `dbg` / `print` in `#[test]` code via `allow-*-in-tests`; you usually do not need extra allows in unit tests.
+
+Optional CI that enforces module-level cast allows and unreasoned inner `allow` headers: [`ci-snippets.md`](ci-snippets.md#blanket-clippy-allows).
+
+### `allow_attributes_without_reason`
+
+Clippy’s [`allow_attributes_without_reason`](https://rust-lang.github.io/rust-clippy/master/index.html#allow_attributes_without_reason) lint denies any `#[allow]` / `#![allow]` without `reason = "..."`. Enabling it in `lints.Cargo.toml` would sync to all consumer repos via `scripts/sync_rust_templates.py`, so every app must be clean before rollout. This template does **not** enable it by default; use the CI snippet below first, then consider adding `allow_attributes_without_reason = "deny"` inside the marked `pountzas-shared-rust-lints` block after consumer follow-up.
 
 ## Consumer repos
 
