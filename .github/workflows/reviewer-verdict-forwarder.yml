@@ -42,6 +42,11 @@ jobs:
           set +x
           set -euo pipefail
 
+          if [ ! -f .github/workflows/reviewer-verdict-forwarder.logic.mjs ]; then
+            echo "::notice::Reviewer verdict forwarder logic is not on the default branch yet; skipping."
+            exit 0
+          fi
+
           decision="$(node .github/workflows/reviewer-verdict-forwarder.logic.mjs decision)"
           if [ "$decision" != "forward" ]; then
             echo "Review is not forwardable; skipping Coder webhook."
