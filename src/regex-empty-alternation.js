@@ -3,7 +3,7 @@
  * @param {number} index
  */
 function skipEscapeSequence(pattern, index) {
-  return index + 2 < pattern.length ? index + 2 : index + 1;
+  return Math.min(index + 2, pattern.length);
 }
 
 /**
@@ -31,7 +31,7 @@ function scanCharClass(pattern, start) {
  * Walks a regex source pattern and returns whether an alternation branch is empty.
  * Respects escapes and treats `|` inside `[...]` as literal.
  *
- * @param {string} pattern raw pattern text (after unwrapping the string literal, still with `\` escapes)
+ * @param {string} pattern cooked RegExp source from a string literal's `value`
  */
 export function hasEmptyRegexAlternation(pattern) {
   let index = 0;
@@ -74,34 +74,4 @@ export function hasEmptyRegexAlternation(pattern) {
   }
 
   return atBranchBoundary;
-}
-
-/**
- * @param {string} raw ESLint Literal `raw` for a string (`"..."` or `'...'`)
- * @returns {string | undefined}
- */
-export function patternFromStringLiteralRaw(raw) {
-  if (raw.length < 2) {
-    return undefined;
-  }
-  const quote = raw[0];
-  if (quote !== '"' && quote !== "'") {
-    return undefined;
-  }
-  if (raw[raw.length - 1] !== quote) {
-    return undefined;
-  }
-
-  let body = "";
-  for (let index = 1; index < raw.length - 1; index += 1) {
-    const char = raw[index];
-    if (char === "\\" && index + 1 < raw.length - 1) {
-      body += raw[index];
-      body += raw[index + 1];
-      index += 1;
-      continue;
-    }
-    body += char;
-  }
-  return body;
 }
