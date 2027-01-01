@@ -5,7 +5,7 @@ const EMPTY_ALT_MESSAGE =
 
 /**
  * @param {import('eslint').Rule.RuleContext} context
- * @param {import('estree').Literal} literalNode
+ * @param {import('eslint').AST.Token | import('eslint').AST.Node} literalNode
  */
 function reportIfEmptyAlternation(context, literalNode) {
   if (
@@ -33,9 +33,7 @@ const noEmptyRegexAlternation = {
     schema: [],
   },
   create(context) {
-    /**
-     * @param {import('estree').NewExpression | import('estree').CallExpression} node
-     */
+    /** @param {import('eslint').Rule.Node} node */
     function checkRegExpConstruction(node) {
       if (
         node.callee.type !== "Identifier" ||
