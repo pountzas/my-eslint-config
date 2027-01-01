@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
 import process from "node:process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,12 +8,11 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const requireFromRepo = createRequire(join(repoRoot, "package.json"));
-const npmCli = join(
-  dirname(requireFromRepo.resolve("npm/package.json")),
-  "bin",
-  "npm-cli.js",
-);
+const npmCli =
+  process.env.npm_execpath ??
+  (process.platform === "win32"
+    ? join(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js")
+    : join(dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"));
 const ESLINT_10 = "eslint@10";
 
 /** @param {string} command @param {string[]} args @param {string} cwd */
