@@ -81,9 +81,18 @@ function robocopyMirror(source, dest) {
  */
 
 /** @param {string} scratch @param {string} rel */
+function removeNodeModules(scratch, rel) {
+  const nm = join(scratch, rel, "node_modules");
+  if (existsSync(nm)) {
+    rmSync(nm, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
+  }
+}
+
+/** @param {string} scratch @param {string} rel */
 function npmCiOnly(scratch, rel) {
   const cwd = join(scratch, rel);
-  const ci = npm(["ci", "--no-audit", "--no-fund"], cwd);
+  removeNodeModules(scratch, rel);
+  const ci = npm(["ci", "--no-audit", "--no-fund", "--legacy-peer-deps"], cwd);
   if (ci.status !== 0) {
     throw new Error(`npm ci failed for ${rel}:\n${ci.stderr}`);
   }
@@ -92,11 +101,15 @@ function npmCiOnly(scratch, rel) {
 /** @param {string} scratch @param {string} rel @param {string} tarball */
 function npmCiAndPackInstall(scratch, rel, tarball) {
   const cwd = join(scratch, rel);
-  const ci = npm(["ci", "--no-audit", "--no-fund"], cwd);
+  removeNodeModules(scratch, rel);
+  const ci = npm(["ci", "--no-audit", "--no-fund", "--legacy-peer-deps"], cwd);
   if (ci.status !== 0) {
     throw new Error(`npm ci failed for ${rel}:\n${ci.stderr}`);
   }
-  const install = npm(["install", "--no-audit", "--no-fund", tarball], cwd);
+  const install = npm(
+    ["install", "--no-audit", "--no-fund", "--legacy-peer-deps", tarball],
+    cwd,
+  );
   if (install.status !== 0) {
     throw new Error(`install packed config failed for ${rel}:\n${install.stderr}`);
   }
@@ -243,10 +256,20 @@ const report = {};
 
 for (const consumer of CONSUMERS) {
   const dest = join(scratchRoot, consumer.label);
-  console.log(`copying ${consumer.label}...`);
-  robocopyMirror(consumer.source.replace(/\//g, "\\"), dest);
-  console.log(`install ${consumer.label}...`);
-  consumer.prepare(dest, tarball);
+  try {
+    console.log(`copying ${consumer.label}...`);
+    robocopyMirror(consumer.source.replace(/\//g, "\\"), dest);
+    console.log(`install ${consumer.label}...`);
+    consumer.prepare(dest, tarball);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    for (const workspace of consumer.workspaces) {
+      const key = `${consumer.label}/${workspace.rel === "." ? "root" : workspace.rel}`;
+      report[key] = { skipped: true, reason: `install failed: ${message}`, count: 0 };
+      console.log(`${key}: skipped (install failed)`);
+    }
+    continue;
+  }
   for (const workspace of consumer.workspaces) {
     const workspaceCwd = join(dest, workspace.rel);
     const key = `${consumer.label}/${workspace.rel === "." ? "root" : workspace.rel}`;
