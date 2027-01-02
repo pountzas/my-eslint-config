@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -9,6 +10,16 @@ import { ESLint } from "eslint";
 import { createExpoAppConfig } from "../src/expo-app.js";
 import { createNextAppConfig } from "../src/next-app.js";
 import { createReactAppConfig } from "../src/react-app.js";
+
+const npmCli =
+  process.env.npm_execpath ??
+  join(
+    dirname(process.execPath),
+    "node_modules",
+    "npm",
+    "bin",
+    "npm-cli.js",
+  );
 
 const FACTORIES = [
   {
@@ -51,6 +62,16 @@ function messagesForRule(results, ruleId) {
   );
 }
 
+/** @param {string} root */
+function installPackage(root, spec) {
+  const result = spawnSync(
+    process.execPath,
+    [npmCli, "install", "--no-audit", "--no-fund", "--silent", spec],
+    { cwd: root, encoding: "utf8", timeout: 120_000 },
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+}
+
 function writeMinimalProject(root) {
   writeFileSync(
     join(root, "package.json"),
@@ -58,7 +79,6 @@ function writeMinimalProject(root) {
       {
         name: "extraneous-fixture",
         type: "module",
-        dependencies: { leftpad: "0.0.1" },
         devDependencies: { vitest: "3.0.0" },
       },
       null,
@@ -86,9 +106,19 @@ for (const factory of FACTORIES) {
     const root = mkdtempSync(join(tmpdir(), "extraneous-bad-"));
     try {
       writeMinimalProject(root);
+      installPackage(root, "left-pad@0.0.3");
+      writeFileSync(join(root, "package.json"), JSON.stringify(
+        {
+          name: "extraneous-fixture",
+          type: "module",
+          devDependencies: { vitest: "3.0.0" },
+        },
+        null,
+        2,
+      ));
       writeFileSync(
         join(root, "src", "bad.ts"),
-        'import leftPad from "left-pad";\nexport const x = leftPad("a", 2);\n',
+        'import leftPad from "left-pad";\nexport const x: string = leftPad("a", 2);\n',
       );
       const results = await lintProject(
         root,
@@ -109,6 +139,7 @@ for (const factory of FACTORIES) {
     const root = mkdtempSync(join(tmpdir(), "extraneous-test-ok-"));
     try {
       writeMinimalProject(root);
+      installPackage(root, "vitest@3.0.0");
       writeFileSync(
         join(root, "src", "ok.test.ts"),
         'import { describe, it, expect } from "vitest";\ndescribe("x", () => { it("y", () => { expect(1).toBe(1); }); });\n',
