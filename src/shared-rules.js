@@ -24,7 +24,14 @@ const IMPORT_NO_EXTRANEOUS_DEPENDENCIES = [
   {
     devDependencies: [
       "**/*.{test,spec}.{js,jsx,ts,tsx,mjs}",
+      "**/*.test.ts",
+      "**/*.test.tsx",
       "**/__tests__/**",
+      "**/test/**",
+      "**/*.setup.ts",
+      "**/*TestExtras.ts",
+      "**/.github/**",
+      "**/scripts/**",
       "**/*.config.{js,cjs,mjs,ts}",
       "**/eslint.config.{js,cjs,mjs}",
     ],
