@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
 
 import { ESLint } from "eslint";
@@ -10,16 +9,6 @@ import { ESLint } from "eslint";
 import { createExpoAppConfig } from "../src/expo-app.js";
 import { createNextAppConfig } from "../src/next-app.js";
 import { createReactAppConfig } from "../src/react-app.js";
-
-const npmCli =
-  process.env.npm_execpath ??
-  join(
-    dirname(process.execPath),
-    "node_modules",
-    "npm",
-    "bin",
-    "npm-cli.js",
-  );
 
 const FACTORIES = [
   {
@@ -62,14 +51,19 @@ function messagesForRule(results, ruleId) {
   );
 }
 
-/** @param {string} root */
-function installPackage(root, spec) {
-  const result = spawnSync(
-    process.execPath,
-    [npmCli, "install", "--no-audit", "--no-fund", "--silent", spec],
-    { cwd: root, encoding: "utf8", timeout: 120_000 },
+/** @param {string} root @param {string} packageName */
+function stubInstalledPackage(root, packageName) {
+  const segments = packageName.split("/");
+  const pkgDir = join(root, "node_modules", ...segments);
+  mkdirSync(pkgDir, { recursive: true });
+  writeFileSync(
+    join(pkgDir, "package.json"),
+    JSON.stringify({ name: packageName, version: "1.0.0", type: "module" }),
   );
-  assert.equal(result.status, 0, result.stderr || result.stdout);
+  writeFileSync(
+    join(pkgDir, "index.js"),
+    "export default function stub() { return \"x\"; }\n",
+  );
 }
 
 function writeMinimalProject(root) {
@@ -106,16 +100,7 @@ for (const factory of FACTORIES) {
     const root = mkdtempSync(join(tmpdir(), "extraneous-bad-"));
     try {
       writeMinimalProject(root);
-      installPackage(root, "left-pad@0.0.3");
-      writeFileSync(join(root, "package.json"), JSON.stringify(
-        {
-          name: "extraneous-fixture",
-          type: "module",
-          devDependencies: { vitest: "3.0.0" },
-        },
-        null,
-        2,
-      ));
+      stubInstalledPackage(root, "left-pad");
       writeFileSync(
         join(root, "src", "bad.ts"),
         'import leftPad from "left-pad";\nexport const x: string = leftPad("a", 2);\n',
@@ -139,7 +124,7 @@ for (const factory of FACTORIES) {
     const root = mkdtempSync(join(tmpdir(), "extraneous-test-ok-"));
     try {
       writeMinimalProject(root);
-      installPackage(root, "vitest@3.0.0");
+      stubInstalledPackage(root, "vitest");
       writeFileSync(
         join(root, "src", "ok.test.ts"),
         'import { describe, it, expect } from "vitest";\ndescribe("x", () => { it("y", () => { expect(1).toBe(1); }); });\n',
@@ -148,6 +133,54 @@ for (const factory of FACTORIES) {
         root,
         factory.config(root),
         ["src/ok.test.ts"],
+      );
+      const hits = messagesForRule(
+        results,
+        "import/no-extraneous-dependencies",
+      );
+      assert.equal(hits.length, 0, hits.map((h) => h.message).join("\n"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test(`${factory.name} reports devDependency import in production app source`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "extraneous-app-devdep-"));
+    try {
+      writeMinimalProject(root);
+      stubInstalledPackage(root, "vitest");
+      writeFileSync(
+        join(root, "src", "app.ts"),
+        'import { describe } from "vitest";\nexport const unused = describe;\n',
+      );
+      const results = await lintProject(
+        root,
+        factory.config(root),
+        ["src/app.ts"],
+      );
+      const hits = messagesForRule(
+        results,
+        "import/no-extraneous-dependencies",
+      );
+      assert.ok(hits.length > 0, "expected vitest import in app.ts to be reported");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test(`${factory.name} allows devDependency import in vite.config.ts`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "extraneous-vite-config-"));
+    try {
+      writeMinimalProject(root);
+      stubInstalledPackage(root, "vitest");
+      writeFileSync(
+        join(root, "vite.config.ts"),
+        'import { defineConfig } from "vitest/config";\nexport default defineConfig({});\n',
+      );
+      const results = await lintProject(
+        root,
+        factory.config(root),
+        ["vite.config.ts"],
       );
       const hits = messagesForRule(
         results,
@@ -183,3 +216,115 @@ for (const factory of FACTORIES) {
     }
   });
 }
+
+test("allows vitest.setup.ts and workflow *.test.ts globs", async () => {
+  const root = mkdtempSync(join(tmpdir(), "extraneous-globs-"));
+  try {
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify(
+        {
+          name: "extraneous-fixture",
+          type: "module",
+          devDependencies: {
+            vitest: "3.0.0",
+            "@testing-library/jest-dom": "6.0.0",
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          jsx: "preserve",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          noEmit: true,
+        },
+        include: ["**/*.ts", "**/*.tsx"],
+      }),
+    );
+    mkdirSync(join(root, "src"), { recursive: true });
+    stubInstalledPackage(root, "vitest");
+    stubInstalledPackage(root, "@testing-library/jest-dom");
+    mkdirSync(join(root, "test"), { recursive: true });
+    mkdirSync(join(root, ".github", "workflows"), { recursive: true });
+    mkdirSync(join(root, "src", "test"), { recursive: true });
+    writeFileSync(
+      join(root, "test", "vitest.setup.ts"),
+      'import { afterEach } from "vitest";\nafterEach(() => {});\n',
+    );
+    writeFileSync(
+      join(root, ".github", "workflows", "ci.yml.test.ts"),
+      'import { describe, it } from "vitest";\ndescribe("ci", () => { it("x", () => {}); });\n',
+    );
+    writeFileSync(
+      join(root, "src", "test", "setup.ts"),
+      'import "@testing-library/jest-dom";\nimport { afterEach } from "vitest";\nafterEach(() => {});\n',
+    );
+    const config = createReactAppConfig({ tsconfigRootDir: root });
+    const setup = await lintProject(root, config, ["test/vitest.setup.ts"]);
+    const workflow = await lintProject(root, config, [
+      ".github/workflows/ci.yml.test.ts",
+    ]);
+    const srcTest = await lintProject(root, config, ["src/test/setup.ts"]);
+    for (const results of [setup, workflow, srcTest]) {
+      const hits = messagesForRule(
+        results,
+        "import/no-extraneous-dependencies",
+      );
+      assert.equal(hits.length, 0, hits.map((h) => h.message).join("\n"));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("allows devDependency import in scripts/", async () => {
+  const root = mkdtempSync(join(tmpdir(), "extraneous-scripts-"));
+  try {
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify(
+        {
+          name: "extraneous-fixture",
+          type: "module",
+          devDependencies: { "@vercel/blob": "1.0.0" },
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "bundler",
+          noEmit: true,
+        },
+        include: ["**/*.ts"],
+      }),
+    );
+    stubInstalledPackage(root, "@vercel/blob");
+    mkdirSync(join(root, "scripts"), { recursive: true });
+    writeFileSync(
+      join(root, "scripts", "tool.ts"),
+      'import { list } from "@vercel/blob";\nexport const x = list;\n',
+    );
+    const results = await lintProject(
+      root,
+      createReactAppConfig({ tsconfigRootDir: root }),
+      ["scripts/tool.ts"],
+    );
+    const hits = messagesForRule(results, "import/no-extraneous-dependencies");
+    assert.equal(hits.length, 0, hits.map((h) => h.message).join("\n"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
