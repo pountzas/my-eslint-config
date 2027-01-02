@@ -32,6 +32,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "fallow": "fallow dead-code",
     "lint": "eslint . --max-warnings 0",
     "test": "node --test test/**/*.test.js"
   },
@@ -60,6 +61,7 @@
     "@semantic-release/git": "^10.0.1",
     "conventional-changelog-conventionalcommits": "^8.0.0",
     "eslint": "^9.39.1",
+    "fallow": "4.0.1",
     "react": "^19.3.1",
     "semantic-release": "^25.0.9",
     "semver": "^7.8.6",
