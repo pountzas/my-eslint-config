@@ -108,11 +108,8 @@ const CONSUMERS = [
     label: "plix_tv",
     source: "E:/c backup 4 10 25/code/12. win-mac apps/plix_tv",
     prepare(scratch, tarball) {
-      for (const rel of [
-        "packages/plix-api",
-        "packages/watch-providers",
-      ]) {
-        npmCiAndPackInstall(scratch, rel, tarball);
+      for (const rel of ["packages/plix-api", "packages/watch-providers"]) {
+        npmCiOnly(scratch, rel);
       }
       for (const rel of ["apps/desktop", "apps/mobile"]) {
         npmCiAndPackInstall(scratch, rel, tarball);
