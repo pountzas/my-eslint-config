@@ -37,6 +37,7 @@ jobs:
           HEAD_SHA: ${{ github.event.review.commit_id }}
           CODER_REVIEW_WEBHOOK_SECRET: ${{ secrets.CODER_REVIEW_WEBHOOK_SECRET }}
           WEBHOOK_URL: ${{ vars.CODER_REVIEW_WEBHOOK_URL }}
+          HEAD_REPO_FORK: ${{ github.event.pull_request.head.repo.fork }}
         shell: bash
         run: |
           set +x
@@ -50,6 +51,11 @@ jobs:
           decision="$(node .github/workflows/reviewer-verdict-forwarder.logic.mjs decision)"
           if [ "$decision" != "forward" ]; then
             echo "Review is not forwardable; skipping Coder webhook."
+            exit 0
+          fi
+
+          if [ "${HEAD_REPO_FORK:-}" = "true" ]; then
+            echo "::notice::Fork pull request reviews cannot use repository webhook secrets; skipping."
             exit 0
           fi
 

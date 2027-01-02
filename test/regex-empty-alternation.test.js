@@ -40,3 +40,9 @@ test("hasEmptyRegexAlternation regression guard for valid groups and escapes", (
   assert.equal(hasEmptyRegexAlternation("\\(|a"), false);
   assert.equal(hasEmptyRegexAlternation("(?<name>a|b)"), false);
 });
+
+test("hasEmptyRegexAlternation flags empty branches after lookbehind groups", () => {
+  assert.equal(hasEmptyRegexAlternation("(?<=a)|"), true);
+  assert.equal(hasEmptyRegexAlternation("(?<!a)|"), true);
+  assert.equal(hasEmptyRegexAlternation("(?<name>a)|"), true);
+});

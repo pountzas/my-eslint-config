@@ -216,6 +216,42 @@ class CheckClippyAllowScopeTests(unittest.TestCase):
         file_root = self.write("src/lib.rs", "pub fn ok() {}\n")
         self.assertEqual(checker.main([str(file_root)]), 1)
 
+    def test_trailing_blank_line_does_not_crash(self) -> None:
+        self.write("src/lib.rs", "pub fn run() {}\n\n")
+        self.assertEqual(self.scan(), [])
+
+    def test_multiline_block_comment_does_not_crash(self) -> None:
+        self.write("src/lib.rs", "/*\nnote\n*/\npub fn run() {}\n")
+        self.assertEqual(self.scan(), [])
+
+    def test_bracket_inside_cast_reason_still_flags_mod(self) -> None:
+        self.write(
+            "src/lib.rs",
+            '#[allow(clippy::cast_possible_truncation, reason = "FFI guarantees values in [0, 256)")]\nmod m;\n',
+        )
+        self.assertEqual(len(self.scan()), 1)
+
+    def test_block_comment_between_cast_allow_and_mod_fails(self) -> None:
+        self.write(
+            "src/lib.rs",
+            "#[allow(clippy::cast_possible_truncation)]\n/* skip */\nmod m;\n",
+        )
+        self.assertEqual(len(self.scan()), 1)
+
+    def test_mod_token_inside_function_body_is_not_a_module(self) -> None:
+        self.write(
+            "src/lib.rs",
+            '#[allow(clippy::cast_lossless, reason = "local cast")]\npub fn run() { let _ = stringify!(mod example); }\n',
+        )
+        self.assertEqual(self.scan(), [])
+
+    def test_inner_allow_inside_raw_string_not_flagged(self) -> None:
+        self.write(
+            "build.rs",
+            'const S: &str = r#"\n#![allow(clippy::unwrap_used)]\n"#;\nfn main() {}\n',
+        )
+        self.assertEqual(self.scan(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

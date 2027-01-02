@@ -21,15 +21,76 @@ test("package.json pins fallow and exposes a dead-code script", () => {
   );
 });
 
+function stripTomlComment(line) {
+  let inString = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (char === '"' && line[i - 1] !== "\\") {
+      inString = !inString;
+    }
+    if (char === "#" && !inString) {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
+
+function parseTomlStringArray(toml, key) {
+  const active = toml
+    .split(/\r?\n/)
+    .map(stripTomlComment)
+    .join("\n");
+  const match = active.match(new RegExp(`${key}\\s*=\\s*\\[([\\s\\S]*?)\\]`));
+  if (!match) {
+    return [];
+  }
+  return [...match[1].matchAll(/"([^"]+)"/g)].map((entry) => entry[1]);
+}
+
+function fallowStepIsEnabled(jobText) {
+  const normalized = jobText.replace(/\r\n/g, "\n");
+  const match = normalized.match(
+    /- name: Fallow dead-code\n((?:[ \t]+.+\n)+)/,
+  );
+  if (!match) {
+    return false;
+  }
+  const step = match[1];
+  if (/^\s+if:\s*(false|\$\{\{\s*false\s*\}\})\s*$/m.test(step)) {
+    return false;
+  }
+  return /run:\s*npm run fallow -- --fail-on-findings/.test(step);
+}
+
+test("commented-out fallow.toml ignores are not treated as active", () => {
+  const commented = readFileSync(join(repoRoot, "fallow.toml"), "utf8")
+    .split(/\r?\n/)
+    .map((line) => `# ${line}`)
+    .join("\n");
+  assert.deepEqual(parseTomlStringArray(commented, "ignoreDependencies"), []);
+  assert.deepEqual(parseTomlStringArray(commented, "ignorePatterns"), []);
+});
+
 test("fallow.toml ignores semantic-release preset package", () => {
   const toml = readFileSync(join(repoRoot, "fallow.toml"), "utf8");
-  assert.match(
-    toml,
-    /ignoreDependencies\s*=\s*\[[^\]]*conventional-changelog-conventionalcommits/,
+  const ignoreDependencies = parseTomlStringArray(toml, "ignoreDependencies");
+  const ignorePatterns = parseTomlStringArray(toml, "ignorePatterns");
+  assert.ok(
+    ignoreDependencies.includes("conventional-changelog-conventionalcommits"),
     "fallow.toml must ignore conventional-changelog-conventionalcommits",
   );
-  assert.match(toml, /fixtures\/\*\*/);
-  assert.match(toml, /"react"/);
+  assert.ok(ignorePatterns.includes("fixtures/**"));
+  assert.ok(ignoreDependencies.includes("react"));
+});
+
+test("disabled Fallow CI step is not treated as runnable", () => {
+  const disabled = [
+    "      - name: Fallow dead-code",
+    "        if: false",
+    "        run: npm run fallow -- --fail-on-findings",
+    "",
+  ].join("\n");
+  assert.equal(fallowStepIsEnabled(disabled), false);
 });
 
 test("CI ci job runs fallow dead-code after install", () => {
@@ -46,5 +107,10 @@ test("CI ci job runs fallow dead-code after install", () => {
   assert.ok(
     fallowPos > installPos,
     "ci job must run fallow with --fail-on-findings after npm ci",
+  );
+  assert.equal(
+    fallowStepIsEnabled(job),
+    true,
+    "ci job must keep the Fallow dead-code step enabled",
   );
 });
