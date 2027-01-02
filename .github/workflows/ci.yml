@@ -23,7 +23,7 @@ jobs:
         run: npm ci
 
       - name: Fallow dead-code
-        run: npm run fallow
+        run: npm run fallow -- --fail-on-findings
 
       - name: Lint
         run: npm run lint

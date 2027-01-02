@@ -41,7 +41,10 @@ test("CI ci job runs fallow dead-code after install", () => {
   assert.ok(eslint10Start > 0, "ci.yml must define eslint-10 job");
   const job = ci.slice(0, eslint10Start);
   const installPos = job.indexOf("npm ci");
-  const fallowPos = job.search(/npx fallow dead-code|npm run fallow/);
+  const fallowPos = job.search(/npm run fallow -- --fail-on-findings/);
   assert.ok(installPos >= 0, "ci job must run npm ci");
-  assert.ok(fallowPos > installPos, "ci job must run fallow after npm ci");
+  assert.ok(
+    fallowPos > installPos,
+    "ci job must run fallow with --fail-on-findings after npm ci",
+  );
 });
