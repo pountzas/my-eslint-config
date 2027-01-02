@@ -65,8 +65,8 @@ export function hasEmptyRegexAlternation(pattern) {
     return false;
   }
 
-  /** @type {boolean[]} */
-  const branchStarts = [true];
+  /** @type {{ atBranchStart: boolean, sawAlternation: boolean }[]} */
+  const levels = [{ atBranchStart: true, sawAlternation: false }];
   let index = 0;
   let inCharClass = false;
 
@@ -75,56 +75,60 @@ export function hasEmptyRegexAlternation(pattern) {
       const scanned = scanCharClass(pattern, index);
       index = scanned.nextIndex;
       inCharClass = !scanned.closedClass;
-      const current = branchStarts.length - 1;
-      branchStarts[current] = false;
+      levels[levels.length - 1].atBranchStart = false;
       continue;
     }
 
     const char = pattern[index];
     if (char === "\\") {
       index = skipEscapeSequence(pattern, index);
-      branchStarts[branchStarts.length - 1] = false;
+      levels[levels.length - 1].atBranchStart = false;
       continue;
     }
     if (char === "[") {
       inCharClass = true;
       index += 1;
-      branchStarts[branchStarts.length - 1] = false;
+      levels[levels.length - 1].atBranchStart = false;
       continue;
     }
     if (char === "(") {
-      branchStarts.push(true);
+      levels.push({ atBranchStart: true, sawAlternation: false });
       index = indexAfterGroupOpen(pattern, index);
       continue;
     }
     if (char === ")") {
-      const current = branchStarts.length - 1;
-      if (current > 0 && branchStarts[current]) {
+      const current = levels[levels.length - 1];
+      if (
+        levels.length > 1 &&
+        current.sawAlternation &&
+        current.atBranchStart
+      ) {
         return true;
       }
-      branchStarts.pop();
-      if (branchStarts.length === 0) {
-        branchStarts.push(false);
+      levels.pop();
+      if (levels.length === 0) {
+        levels.push({ atBranchStart: false, sawAlternation: false });
       } else {
-        branchStarts[branchStarts.length - 1] = false;
+        levels[levels.length - 1].atBranchStart = false;
       }
       index += 1;
       continue;
     }
     if (char === "|") {
-      const current = branchStarts.length - 1;
-      if (branchStarts[current]) {
+      const current = levels[levels.length - 1];
+      if (current.atBranchStart) {
         return true;
       }
-      branchStarts[current] = true;
+      current.sawAlternation = true;
+      current.atBranchStart = true;
       index += 1;
       continue;
     }
 
-    branchStarts[branchStarts.length - 1] = false;
+    levels[levels.length - 1].atBranchStart = false;
     index += 1;
   }
 
-  const current = branchStarts.length - 1;
-  return branchStarts[current];
+  const top = levels[levels.length - 1];
+  return top.sawAlternation && top.atBranchStart;
 }
