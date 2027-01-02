@@ -11,8 +11,8 @@ test("package.json pins fallow and exposes a dead-code script", () => {
   assert.ok(pkg.devDependencies?.fallow, "fallow must be a devDependency");
   assert.match(
     pkg.devDependencies.fallow,
-    /^\d/,
-    "fallow devDependency must be pinned",
+    /^\d+\.\d+\.\d+$/,
+    "fallow devDependency must be pinned to an exact semver",
   );
   assert.equal(
     pkg.scripts?.fallow,
