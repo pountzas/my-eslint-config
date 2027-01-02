@@ -29,29 +29,41 @@ function scanCharClass(pattern, start) {
 
 /**
  * @param {string} pattern
+ * @param {number} index
+ */
+function isLookaroundPrefix(pattern, index) {
+  return pattern[index] === "=" || pattern[index] === "!";
+}
+
+/**
+ * @param {string} pattern
  * @param {number} openParenIndex index of `(`
  * @returns {number} index of first character inside the group
  */
 function indexAfterGroupOpen(pattern, openParenIndex) {
   let index = openParenIndex + 1;
-  if (pattern[index] === "?") {
-    index += 1;
-    if (pattern[index] === ":" || pattern[index] === "=" || pattern[index] === "!") {
-      return index + 1;
-    }
-    if (pattern[index] === "<") {
-      index += 1;
-      while (index < pattern.length && pattern[index] !== ">") {
-        if (pattern[index] === "\\") {
-          index = skipEscapeSequence(pattern, index);
-          continue;
-        }
-        index += 1;
-      }
-      return index + 1;
-    }
+  if (pattern[index] !== "?") {
+    return index;
   }
-  return index;
+  index += 1;
+  if (pattern[index] === ":" || isLookaroundPrefix(pattern, index)) {
+    return index + 1;
+  }
+  if (pattern[index] !== "<") {
+    return index;
+  }
+  if (isLookaroundPrefix(pattern, index + 1)) {
+    return index + 2;
+  }
+  index += 1;
+  while (index < pattern.length && pattern[index] !== ">") {
+    if (pattern[index] === "\\") {
+      index = skipEscapeSequence(pattern, index);
+      continue;
+    }
+    index += 1;
+  }
+  return index + 1;
 }
 
 /**

@@ -124,7 +124,7 @@ function writeEvent(dir, review) {
 
 function runForwarderAtCheckout(
   checkoutRoot,
-  { scenario = 'ok', review, secret = STUB_SECRET, webhookUrl = 'https://example.invalid/hook' },
+  { scenario = 'ok', review, secret = STUB_SECRET, webhookUrl = 'https://example.invalid/hook', fork = false },
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'verdict-forwarder-test-'))
   try {
@@ -143,12 +143,12 @@ function runForwarderAtCheckout(
       platform() === 'win32'
         ? [
             'shopt -s expand_aliases',
-            `export PATH="${pathForBash(nodeDir)}:${pathForBash(binDir)}:$PATH"`,
+            `export PATH="${pathForBash(binDir)}:${pathForBash(nodeDir)}:$PATH"`,
             `alias curl='${pathForBash(join(binDir, 'curl.exe'))}'`,
             `cd '${pathForBash(checkoutRoot)}'`,
             '',
           ].join('\n')
-        : `export PATH="${nodeDir}:$PATH"\ncd '${checkoutRoot}'\n`
+        : `export PATH="${binDir}:${nodeDir}:$PATH"\ncd '${checkoutRoot}'\n`
     writeFileSync(join(dir, 'step.sh'), stepPreamble + stepBody)
     const bash =
       platform() === 'win32' && process.env.ProgramFiles
@@ -169,6 +169,7 @@ function runForwarderAtCheckout(
         HEAD_SHA: review.commit_id ?? 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
         CODER_REVIEW_WEBHOOK_SECRET: secret,
         WEBHOOK_URL: webhookUrl,
+        HEAD_REPO_FORK: fork ? 'true' : 'false',
       },
     })
     const output = String(res.stdout) + String(res.stderr)
@@ -264,6 +265,16 @@ test('forwarder POSTs when review is approved', () => {
   })
   assert.equal(code, 0, output)
   assert.match(output, /Forwarding review|accepted the review/i)
+})
+
+test('forwarder skips fork PR reviews when webhook secrets are unavailable', () => {
+  const { code, output } = runForwarder({
+    secret: '',
+    fork: true,
+    review: { id: 10, state: 'approved', body: '', commit_id: 'j'.repeat(40) },
+  })
+  assert.equal(code, 0, output)
+  assert.match(output, /::notice::.*fork/i)
 })
 
 test('forwarder fails loudly when webhook URL or secret is unset on forwardable review', () => {

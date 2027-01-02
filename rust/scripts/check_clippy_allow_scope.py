@@ -16,6 +16,47 @@ REASON = re.compile(r"\breason\s*=")
 ITEM_ATTR_PREFIX = re.compile(r"^\s*#\[(?!\!)")
 
 
+def _blank_char(char: str) -> str:
+    return "\n" if char == "\n" else " "
+
+
+def _consume_quoted(source: str, start: int, quote: str) -> tuple[str, int]:
+    """Mask a quoted literal, keeping the quotes and any newlines."""
+    out = [quote]
+    i = start + 1
+    length = len(source)
+    while i < length:
+        char = source[i]
+        if char == "\\" and i + 1 < length:
+            out.append(" ")
+            out.append(_blank_char(source[i + 1]))
+            i += 2
+            continue
+        if char == quote:
+            out.append(quote)
+            return "".join(out), i + 1
+        out.append(_blank_char(char))
+        i += 1
+    return "".join(out), i
+
+
+def _raw_string_open(source: str, start: int) -> tuple[int, int] | None:
+    """Return ``(hash_count, content_start)`` when a raw string opens at ``start``."""
+    i = start
+    if source[i] in "bB" and i + 1 < len(source) and source[i + 1] in "rR":
+        i += 1
+    if i >= len(source) or source[i] not in "rR":
+        return None
+    i += 1
+    hash_count = 0
+    while i < len(source) and source[i] == "#":
+        hash_count += 1
+        i += 1
+    if i < len(source) and source[i] == '"':
+        return hash_count, i + 1
+    return None
+
+
 def strip_comments_and_strings(source: str) -> str:
     """Return ``source`` with comments and string contents blanked for token matching."""
     out: list[str] = []
@@ -30,59 +71,55 @@ def strip_comments_and_strings(source: str) -> str:
             continue
         if two == "/*":
             i += 2
-            while i < length and source[i : i + 2] != "*/":
-                out.append(" ")
-                i += 1
-            if i < length:
-                out.extend([" ", " "])
-                i += 2
-            continue
-        if source[i] in "\"'":
-            quote = source[i]
-            out.append(quote)
-            i += 1
-            while i < length:
-                if source[i] == "\\" and i + 1 < length:
-                    out.extend([source[i], source[i + 1]])
+            depth = 1
+            while i < length and depth:
+                if source[i : i + 2] == "/*":
+                    out.extend([" ", " "])
                     i += 2
+                    depth += 1
                     continue
-                out.append(source[i])
-                if source[i] == quote:
-                    i += 1
-                    break
+                if source[i : i + 2] == "*/":
+                    out.extend([" ", " "])
+                    i += 2
+                    depth -= 1
+                    continue
+                out.append(_blank_char(source[i]))
                 i += 1
             continue
-        if source[i] in "brR" and i + 1 < length:
-            raw = source[i : i + 2].lower()
-            if raw in ("r#", "r\""):
-                hash_count = 0
-                idx = i + 1
-                while idx < length and source[idx] == "#":
-                    hash_count += 1
-                    idx += 1
-                if idx < length and source[idx] in "\"'":
-                    delim = "#" * hash_count
-                    out.append(source[i])
-                    i = idx + 1
-                    while i < length:
-                        if source[i] == "\\" and i + 1 < length:
-                            out.extend([source[i], source[i + 1]])
-                            i += 2
-                            continue
-                        out.append(source[i])
-                        end = f"{delim}{source[idx]}"
-                        if source[i : i + len(end)] == end:
-                            i += len(end)
-                            break
-                        i += 1
-                    continue
+        raw_open = _raw_string_open(source, i)
+        if raw_open is not None:
+            hash_count, content_start = raw_open
+            out.append(source[i : content_start])
+            i = content_start
+            closer = '"' + ("#" * hash_count)
+            while i < length:
+                if source[i : i + len(closer)] == closer:
+                    out.append(closer)
+                    i += len(closer)
+                    break
+                out.append(_blank_char(source[i]))
+                i += 1
+            continue
+        if source[i] == '"':
+            masked, i = _consume_quoted(source, i, '"')
+            out.append(masked)
+            continue
+        if source[i] == "'" and i + 1 < length:
+            nxt = source[i + 1]
+            if nxt == "\\" or (i + 2 < length and source[i + 2] == "'"):
+                masked, i = _consume_quoted(source, i, "'")
+                out.append(masked)
+                continue
         out.append(source[i])
         i += 1
     return "".join(out)
 
 
 def lines_code_view(lines: list[str]) -> list[str]:
-    return strip_comments_and_strings("\n".join(lines)).splitlines()
+    code_lines = strip_comments_and_strings("\n".join(lines)).split("\n")
+    if len(code_lines) < len(lines):
+        code_lines.extend([""] * (len(lines) - len(code_lines)))
+    return code_lines[: len(lines)]
 
 
 def consume_bracketed(lines: list[str], code_lines: list[str], start: int) -> tuple[str, int]:
@@ -128,38 +165,30 @@ def is_cast_suppression_attr(attr: str) -> bool:
     return bool(CAST_LINT.search(without_reason_literals(cleaned)))
 
 
-def is_blank_or_comment(line: str) -> bool:
-    stripped = line.strip()
-    return not stripped or stripped.startswith("//")
-
-
-def next_significant_index(lines: list[str], start: int) -> int:
+def next_significant_index(code_lines: list[str], start: int) -> int:
     i = start
-    while i < len(lines) and is_blank_or_comment(lines[i]):
+    while i < len(code_lines) and not code_lines[i].strip():
         i += 1
     return i
 
 
-def mod_item_at(lines: list[str], code_lines: list[str], start: int) -> tuple[bool, int]:
+def mod_item_at(code_lines: list[str], start: int) -> tuple[bool, int]:
     """Return whether a `mod` item begins at/after ``start`` and the next index after it."""
     if start > 0:
         prev = start - 1
-        tail = tail_after_attr_close(lines[prev], code_lines[prev])
+        tail = tail_after_attr_close(code_lines[prev], code_lines[prev])
         if MOD_IN_TAIL.match(tail):
-            return True, next_significant_index(lines, start)
-    i = next_significant_index(lines, start)
-    if i >= len(lines):
+            return True, next_significant_index(code_lines, start)
+    i = next_significant_index(code_lines, start)
+    if i >= len(code_lines):
         return False, i
-    parts: list[str] = []
-    while i < len(lines):
-        if is_blank_or_comment(lines[i]):
+    while i < len(code_lines):
+        if not code_lines[i].strip():
             i += 1
             continue
-        parts.append(code_lines[i].strip())
-        combined = " ".join(parts)
-        if MOD_LINE.match(lines[i]) or re.search(r"\bmod\s+\w", combined):
+        if MOD_LINE.match(code_lines[i]):
             return True, i + 1
-        if PUB_ONLY.match(lines[i]):
+        if PUB_ONLY.match(code_lines[i]):
             i += 1
             continue
         return False, i + 1
@@ -174,24 +203,24 @@ def scan_lib_main_cast_before_mod(lines: list[str], path: Path) -> list[str]:
     errors: list[str] = []
     i = 0
     while i < len(lines):
-        i = next_significant_index(lines, i)
+        i = next_significant_index(code_lines, i)
         if i >= len(lines):
             break
 
         attr_starts: list[int] = []
         attrs: list[str] = []
-        if ITEM_ATTR_PREFIX.match(lines[i]):
-            while i < len(lines) and ITEM_ATTR_PREFIX.match(lines[i]):
+        if ITEM_ATTR_PREFIX.match(code_lines[i]):
+            while i < len(lines) and ITEM_ATTR_PREFIX.match(code_lines[i]):
                 attr_starts.append(i)
                 attr, i = consume_bracketed(lines, code_lines, i)
                 attrs.append(attr)
-                i = next_significant_index(lines, i)
-        elif lines[i].lstrip().startswith("#["):
+                i = next_significant_index(code_lines, i)
+        elif code_lines[i].lstrip().startswith("#["):
             attr_starts.append(i)
             attr, i = consume_bracketed(lines, code_lines, i)
             attrs.append(attr)
 
-        is_mod, next_i = mod_item_at(lines, code_lines, i)
+        is_mod, next_i = mod_item_at(code_lines, i)
         if attrs and is_mod:
             for idx, attr in enumerate(attrs):
                 if is_cast_suppression_attr(attr):
