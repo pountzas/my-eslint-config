@@ -281,6 +281,29 @@ test("app factories apply vacuous and regex rules to .test.mjs", () => {
   assertMjsVacuousAndRegexBlock(createExpoAppConfig({ tsconfigRootDir }));
 });
 
+/** @param {import('eslint').Linter.Config[]} configs */
+function assertEslintDisableHygiene(configs) {
+  const hygiene = configs.find(
+    (entry) =>
+      entry.linterOptions?.reportUnusedDisableDirectives === "error" &&
+      entry.plugins?.["@eslint-community/eslint-comments"] &&
+      entry.rules?.["@eslint-community/eslint-comments/no-unlimited-disable"] ===
+        "error",
+  );
+  assert.ok(
+    hygiene,
+    "expected a config entry with unused-disable errors and no-unlimited-disable",
+  );
+}
+
+test("app factories enforce eslint-disable hygiene", () => {
+  assertEslintDisableHygiene(createReactAppConfig({ tsconfigRootDir }));
+  assertEslintDisableHygiene(
+    createNextAppConfig({ tsconfigRootDir, nextRootDir: tsconfigRootDir }),
+  );
+  assertEslintDisableHygiene(createExpoAppConfig({ tsconfigRootDir }));
+});
+
 test("createExpoAppConfig ends with an explicit settings.react.version (never \"detect\")", () => {
   const configs = createExpoAppConfig({ tsconfigRootDir });
   const last = configs.at(-1);

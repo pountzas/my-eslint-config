@@ -40,6 +40,11 @@ const repoRoot = dirname(testDir);
  *       config: string;
  *       absentRuleIds: string[];
  *     }
+ *   | {
+ *       file: string;
+ *       config: string;
+ *       expectedUnusedDisableDirectives: number;
+ *     }
  * )} FixtureLintCase
  */
 
@@ -212,6 +217,41 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     absentRuleIds: ["@typescript-eslint/no-unsafe-type-assertion"],
   },
+  {
+    file: "bad-unused-eslint-disable-next-line.ts",
+    config: "eslint.config.js",
+    expectedUnusedDisableDirectives: 1,
+  },
+  {
+    file: "bad-unused-eslint-disable-next-line.ts",
+    config: "eslint.config.next.js",
+    expectedUnusedDisableDirectives: 1,
+  },
+  {
+    file: "bad-unused-eslint-disable-next-line.ts",
+    config: "eslint.config.expo.js",
+    expectedUnusedDisableDirectives: 1,
+  },
+  {
+    file: "bad-blanket-eslint-disable.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable.ts",
+    config: "eslint.config.next.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable.ts",
+    config: "eslint.config.expo.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "ok-named-eslint-disable.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
 ];
 
 /** @param {string} configFileName */
@@ -250,6 +290,20 @@ export async function assertFixtureCase(caseRow) {
         `fixtures/${caseRow.file} should not report ${ruleId}`,
       );
     }
+    return;
+  }
+
+  if ("expectedUnusedDisableDirectives" in caseRow) {
+    const unused = messages.filter(
+      (message) =>
+        message.ruleId === null &&
+        /Unused eslint-disable directive/i.test(message.message ?? ""),
+    );
+    assert.equal(
+      unused.length,
+      caseRow.expectedUnusedDisableDirectives,
+      `fixtures/${caseRow.file} should report ${caseRow.expectedUnusedDisableDirectives} unused eslint-disable directive(s), got ${unused.length}`,
+    );
     return;
   }
 
