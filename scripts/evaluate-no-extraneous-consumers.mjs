@@ -81,37 +81,33 @@ function robocopyMirror(source, dest) {
  */
 
 /** @param {string} scratch @param {string} rel */
-function removeNodeModules(scratch, rel) {
-  const nm = join(scratch, rel, "node_modules");
-  if (existsSync(nm)) {
-    rmSync(nm, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
-  }
-}
-
-/** @param {string} scratch @param {string} rel */
-function npmCiOnly(scratch, rel) {
+function npmInstallOnly(scratch, rel) {
   const cwd = join(scratch, rel);
-  removeNodeModules(scratch, rel);
-  const ci = npm(["ci", "--no-audit", "--no-fund", "--legacy-peer-deps"], cwd);
-  if (ci.status !== 0) {
-    throw new Error(`npm ci failed for ${rel}:\n${ci.stderr}`);
+  const install = npm(
+    ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"],
+    cwd,
+  );
+  if (install.status !== 0) {
+    throw new Error(`npm install failed for ${rel}:\n${install.stderr}`);
   }
 }
 
 /** @param {string} scratch @param {string} rel @param {string} tarball */
-function npmCiAndPackInstall(scratch, rel, tarball) {
+function npmInstallAndPackInstall(scratch, rel, tarball) {
   const cwd = join(scratch, rel);
-  removeNodeModules(scratch, rel);
-  const ci = npm(["ci", "--no-audit", "--no-fund", "--legacy-peer-deps"], cwd);
-  if (ci.status !== 0) {
-    throw new Error(`npm ci failed for ${rel}:\n${ci.stderr}`);
+  const base = npm(
+    ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"],
+    cwd,
+  );
+  if (base.status !== 0) {
+    throw new Error(`npm install failed for ${rel}:\n${base.stderr}`);
   }
-  const install = npm(
+  const packed = npm(
     ["install", "--no-audit", "--no-fund", "--legacy-peer-deps", tarball],
     cwd,
   );
-  if (install.status !== 0) {
-    throw new Error(`install packed config failed for ${rel}:\n${install.stderr}`);
+  if (packed.status !== 0) {
+    throw new Error(`install packed config failed for ${rel}:\n${packed.stderr}`);
   }
 }
 
@@ -122,10 +118,10 @@ const CONSUMERS = [
     source: "E:/c backup 4 10 25/code/12. win-mac apps/plix_tv",
     prepare(scratch, tarball) {
       for (const rel of ["packages/plix-api", "packages/watch-providers"]) {
-        npmCiOnly(scratch, rel);
+        npmInstallOnly(scratch, rel);
       }
       for (const rel of ["apps/desktop", "apps/mobile"]) {
-        npmCiAndPackInstall(scratch, rel, tarball);
+        npmInstallAndPackInstall(scratch, rel, tarball);
       }
     },
     workspaces: [{ rel: "apps/desktop" }, { rel: "apps/mobile" }],
@@ -134,8 +130,8 @@ const CONSUMERS = [
     label: "reach-Panel",
     source: "E:/c backup 4 10 25/code/12. win-mac apps/reach-Panel",
     prepare(scratch, tarball) {
-      npmCiAndPackInstall(scratch, ".", tarball);
-      npmCiAndPackInstall(scratch, "companion", tarball);
+      npmInstallAndPackInstall(scratch, ".", tarball);
+      npmInstallAndPackInstall(scratch, "companion", tarball);
     },
     workspaces: [{ rel: "." }, { rel: "companion" }],
   },
@@ -143,7 +139,7 @@ const CONSUMERS = [
     label: "TuRuToDo",
     source: "E:/c backup 4 10 25/code/12. win-mac apps/TuRuToDo",
     prepare(scratch, tarball) {
-      npmCiAndPackInstall(scratch, ".", tarball);
+      npmInstallAndPackInstall(scratch, ".", tarball);
     },
     workspaces: [{ rel: "." }],
   },
@@ -151,7 +147,7 @@ const CONSUMERS = [
     label: "PC-Temp",
     source: "E:/c backup 4 10 25/code/12. win-mac apps/PC-Temp",
     prepare(scratch, tarball) {
-      npmCiAndPackInstall(scratch, ".", tarball);
+      npmInstallAndPackInstall(scratch, ".", tarball);
     },
     workspaces: [{ rel: "." }],
   },
@@ -164,7 +160,10 @@ const CONSUMERS = [
         throw new Error(`pnpm install failed:\n${install.stderr}`);
       }
       const tooling = join(scratch, "tooling/eslint");
-      const patched = npm(["install", "--no-audit", "--no-fund", tarball], tooling);
+      const patched = npm(
+        ["install", "--no-audit", "--no-fund", "--legacy-peer-deps", tarball],
+        tooling,
+      );
       if (patched.status !== 0) {
         throw new Error(`patch @pountzas in tooling/eslint failed:\n${patched.stderr}`);
       }
