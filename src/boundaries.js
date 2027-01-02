@@ -88,7 +88,7 @@ function toEntryPointPolicy(policy) {
  */
 function importResolverSettings(tsconfigRootDir) {
   if (!tsconfigRootDir) {
-    return { typescript: true };
+    return { typescript: {} };
   }
   return {
     typescript: {

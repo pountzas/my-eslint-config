@@ -27,11 +27,11 @@ Optional guardrail for agents that add module-wide cast allows or unreasoned cra
 
 In **this** repo the script lives at [`rust/scripts/check_clippy_allow_scope.py`](scripts/check_clippy_allow_scope.py). Copy that file into each consumer repo (for example `scripts/check_clippy_allow_scope.py`) and wire the step below.
 
-The script walks `*.rs` under a crate root (paths relative to that root), skips only `target/` and `tests/` **directories under the scan root**, and:
+The script walks `*.rs` under a crate root (paths relative to that root), skips only `target/` under the scan root, and:
 
 1. In `lib.rs` / `main.rs` only: parses full `#[allow(...)]` / `#[expect(...)]` attributes (including multi-line and stacked `#[cfg(...)]` between them). Fails when any attribute contains `clippy::cast_` and the next significant item is `mod` / `pub mod` / `pub(crate) mod` / etc.
-2. In non-test sources: fails on `#![allow(...)]` (including indented inner attrs) without `reason =` inside the attribute brackets (`//` comments are stripped for parsing; trailing `//` on the closing line does not count).
-3. Skips files under a `tests/` directory so integration tests may keep a single reasoned `#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic, reason = "...")]` header.
+2. In non-test sources: fails on `#![allow(...)]` (including indented inner attrs) without `reason =` inside the attribute brackets (`//` comments are stripped for parsing; trailing `//` on the closing line does not count). Only the inner-allow check skips files under a `tests/` directory.
+3. Integration tests under `tests/` may keep a single reasoned `#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic, reason = "...")]` header because that check skips `tests/`; cast-before-`mod` scanning still runs there.
 4. Does not flag item-level `#[allow(..., reason = "...")]` on functions unless they sit directly above a `mod` with a cast lint (for example `#[allow(clippy::too_many_lines, reason = "...")]` on `pub fn run()` is fine).
 
 Consumer workflow step (Tauri `src-tauri`; change the path for workspace layouts):

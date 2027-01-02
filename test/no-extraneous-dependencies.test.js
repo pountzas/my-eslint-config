@@ -280,7 +280,7 @@ test("allows vitest.setup.ts and workflow *.test.ts globs", async () => {
           moduleResolution: "bundler",
           noEmit: true,
         },
-        include: ["**/*.ts", "**/*.tsx"],
+        include: ["**/*.ts", "**/*.tsx", ".github/**/*.ts"],
       }),
     );
     mkdirSync(join(root, "src"), { recursive: true });

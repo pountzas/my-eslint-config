@@ -28,50 +28,103 @@ function scanCharClass(pattern, start) {
 }
 
 /**
+ * @param {string} pattern
+ * @param {number} openParenIndex index of `(`
+ * @returns {number} index of first character inside the group
+ */
+function indexAfterGroupOpen(pattern, openParenIndex) {
+  let index = openParenIndex + 1;
+  if (pattern[index] === "?") {
+    index += 1;
+    if (pattern[index] === ":" || pattern[index] === "=" || pattern[index] === "!") {
+      return index + 1;
+    }
+    if (pattern[index] === "<") {
+      index += 1;
+      while (index < pattern.length && pattern[index] !== ">") {
+        if (pattern[index] === "\\") {
+          index = skipEscapeSequence(pattern, index);
+          continue;
+        }
+        index += 1;
+      }
+      return index + 1;
+    }
+  }
+  return index;
+}
+
+/**
  * Walks a regex source pattern and returns whether an alternation branch is empty.
  * Respects escapes and treats `|` inside `[...]` as literal.
  *
  * @param {string} pattern cooked RegExp source from a string literal's `value`
  */
 export function hasEmptyRegexAlternation(pattern) {
+  if (pattern.length === 0) {
+    return false;
+  }
+
+  /** @type {boolean[]} */
+  const branchStarts = [true];
   let index = 0;
   let inCharClass = false;
-  /** @type {boolean} true at start or immediately after an unescaped `|` */
-  let atBranchBoundary = true;
 
   while (index < pattern.length) {
     if (inCharClass) {
       const scanned = scanCharClass(pattern, index);
       index = scanned.nextIndex;
       inCharClass = !scanned.closedClass;
-      atBranchBoundary = false;
+      const current = branchStarts.length - 1;
+      branchStarts[current] = false;
       continue;
     }
 
     const char = pattern[index];
     if (char === "\\") {
       index = skipEscapeSequence(pattern, index);
-      atBranchBoundary = false;
+      branchStarts[branchStarts.length - 1] = false;
       continue;
     }
     if (char === "[") {
       inCharClass = true;
       index += 1;
-      atBranchBoundary = false;
+      branchStarts[branchStarts.length - 1] = false;
+      continue;
+    }
+    if (char === "(") {
+      branchStarts.push(true);
+      index = indexAfterGroupOpen(pattern, index);
+      continue;
+    }
+    if (char === ")") {
+      const current = branchStarts.length - 1;
+      if (current > 0 && branchStarts[current]) {
+        return true;
+      }
+      branchStarts.pop();
+      if (branchStarts.length === 0) {
+        branchStarts.push(false);
+      } else {
+        branchStarts[branchStarts.length - 1] = false;
+      }
+      index += 1;
       continue;
     }
     if (char === "|") {
-      if (atBranchBoundary) {
+      const current = branchStarts.length - 1;
+      if (branchStarts[current]) {
         return true;
       }
-      atBranchBoundary = true;
+      branchStarts[current] = true;
       index += 1;
       continue;
     }
 
-    atBranchBoundary = false;
+    branchStarts[branchStarts.length - 1] = false;
     index += 1;
   }
 
-  return atBranchBoundary;
+  const current = branchStarts.length - 1;
+  return branchStarts[current];
 }

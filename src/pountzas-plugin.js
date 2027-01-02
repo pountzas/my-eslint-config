@@ -1,5 +1,25 @@
 import { hasEmptyRegexAlternation } from "./regex-empty-alternation.js";
 
+/**
+ * @param {import('eslint').Scope.Scope} scope
+ * @param {import('eslint').ESTree.Identifier} identifier
+ */
+function isLocalBinding(scope, identifier) {
+  let current = scope;
+  while (current) {
+    const variable = current.set.get(identifier.name);
+    if (
+      variable &&
+      variable.defs.length > 0 &&
+      variable.references.some((reference) => reference.identifier === identifier)
+    ) {
+      return true;
+    }
+    current = current.upper;
+  }
+  return false;
+}
+
 const EMPTY_ALT_MESSAGE =
   "Regex pattern contains an empty alternation (|) branch that matches any string. Remove the extra | or escape it as \\|.";
 
@@ -35,11 +55,14 @@ const noEmptyRegexAlternation = {
   create(context) {
     /** @param {import('eslint').Rule.Node} node */
     function checkRegExpConstruction(node) {
-      if (
-        node.callee.type !== "Identifier" ||
-        node.callee.name !== "RegExp" ||
-        node.arguments.length < 1
-      ) {
+      if (node.arguments.length < 1) {
+        return;
+      }
+      if (node.callee.type !== "Identifier" || node.callee.name !== "RegExp") {
+        return;
+      }
+      const scope = context.sourceCode.getScope(node);
+      if (isLocalBinding(scope, node.callee)) {
         return;
       }
       const first = node.arguments[0];
