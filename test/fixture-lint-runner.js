@@ -248,8 +248,33 @@ export const FIXTURE_LINT_CASES = [
     expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
   },
   {
+    file: "bad-blanket-eslint-disable-next-line.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable-next-line.ts",
+    config: "eslint.config.next.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable-next-line.ts",
+    config: "eslint.config.expo.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
     file: "ok-named-eslint-disable.ts",
     config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-named-eslint-disable.ts",
+    config: "eslint.config.next.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-named-eslint-disable.ts",
+    config: "eslint.config.expo.js",
     errorCount: 0,
   },
 ];
