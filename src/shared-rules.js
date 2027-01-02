@@ -3,6 +3,7 @@
  */
 
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
+import importPlugin from "eslint-plugin-import";
 import globals from "globals";
 
 import { pountzasPlugin } from "./pountzas-plugin.js";
@@ -16,6 +17,28 @@ const DEFAULT_IGNORES = [
 ];
 
 export const TYPED_FILE_PATTERNS = ["**/*.{ts,tsx}"];
+
+/** @type {import('eslint').Linter.RuleEntry} */
+const IMPORT_NO_EXTRANEOUS_DEPENDENCIES = [
+  "error",
+  {
+    devDependencies: [
+      "**/*.{test,spec}.{js,jsx,ts,tsx,mjs}",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/__tests__/**",
+      "**/test/**",
+      "**/*.setup.ts",
+      "**/*TestExtras.ts",
+      "**/.github/**",
+      "**/scripts/**",
+      "**/*.config.{js,cjs,mjs,ts}",
+      "**/eslint.config.{js,cjs,mjs}",
+    ],
+  },
+];
+
+export const IMPORT_PLUGIN = importPlugin;
 
 const TEST_FILE_PATTERNS = [
   "**/*.{test,spec}.{ts,tsx}",
@@ -133,6 +156,7 @@ export const SHARED_TYPED_RULES = {
   ],
   "pountzas/no-empty-regex-alternation": "error",
   "@typescript-eslint/no-unsafe-type-assertion": "error",
+  "import/no-extraneous-dependencies": IMPORT_NO_EXTRANEOUS_DEPENDENCIES,
 };
 
 export const MJS_TEST_FILE_PATTERNS = ["**/*.test.mjs"];

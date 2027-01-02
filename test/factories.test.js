@@ -304,6 +304,24 @@ test("app factories enforce eslint-disable hygiene", () => {
   assertEslintDisableHygiene(createExpoAppConfig({ tsconfigRootDir }));
 });
 
+/** @param {import('eslint').Linter.Config[]} configs */
+function assertImportExtraneousError(configs) {
+  const rules = collectProductionTypedRules(configs);
+  assert.equal(
+    ruleSeverity(rules, "import/no-extraneous-dependencies"),
+    "error",
+    "expected import/no-extraneous-dependencies to be error",
+  );
+}
+
+test("app factories enable import/no-extraneous-dependencies as error", () => {
+  assertImportExtraneousError(createReactAppConfig({ tsconfigRootDir }));
+  assertImportExtraneousError(
+    createNextAppConfig({ tsconfigRootDir, nextRootDir: tsconfigRootDir }),
+  );
+  assertImportExtraneousError(createExpoAppConfig({ tsconfigRootDir }));
+});
+
 test("createExpoAppConfig ends with an explicit settings.react.version (never \"detect\")", () => {
   const configs = createExpoAppConfig({ tsconfigRootDir });
   const last = configs.at(-1);

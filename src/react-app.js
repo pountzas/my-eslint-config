@@ -15,6 +15,7 @@ import {
   createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
+  IMPORT_PLUGIN,
   SHARED_TYPED_RULES,
 } from "./shared-rules.js";
 import { pountzasPlugin } from "./pountzas-plugin.js";
@@ -33,6 +34,7 @@ export function createReactAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
       files: TYPED_FILE_PATTERNS,
       plugins: {
         pountzas: pountzasPlugin,
+        import: IMPORT_PLUGIN,
       },
       extends: [
         js.configs.recommended,
