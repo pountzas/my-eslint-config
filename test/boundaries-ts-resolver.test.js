@@ -15,7 +15,10 @@ const elements = [
   { type: "shared", pattern: "src/shared/**" },
 ];
 
-const policies = [{ from: "lib", disallow: "app" }];
+const policies = [
+  { from: "lib", allow: ["lib", "shared"] },
+  { from: "lib", disallow: "app" },
+];
 
 const entryPoints = [
   { target: ["lib", "app", "shared"], allow: "**" },
