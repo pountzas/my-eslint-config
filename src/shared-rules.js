@@ -19,7 +19,7 @@ const DEFAULT_IGNORES = [
 export const TYPED_FILE_PATTERNS = ["**/*.{ts,tsx}"];
 
 /** @type {import('eslint').Linter.RuleEntry} */
-export const IMPORT_NO_EXTRANEOUS_DEPENDENCIES = [
+const IMPORT_NO_EXTRANEOUS_DEPENDENCIES = [
   "error",
   {
     devDependencies: [
