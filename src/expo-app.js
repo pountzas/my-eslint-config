@@ -20,7 +20,7 @@ import {
 import { pountzasPlugin } from "./pountzas-plugin.js";
 
 /**
- * eslint-config-expo bundles react-hooks v5; strip it so v7 flat.recommended can register.
+ * eslint-config-expo registers react-hooks; strip it so hooks v7 flat.recommended can register.
  * @param {import('eslint').Linter.Config} entry
  */
 function withoutBundledReactHooks(entry) {
