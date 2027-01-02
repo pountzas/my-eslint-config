@@ -80,15 +80,9 @@ function toEntryPointPolicy(policy) {
 }
 
 /**
- * Wires eslint-plugin-boundaries with app-specific maps.
- * @param {{
- *   files: string | string[],
- *   elements: import('eslint-plugin-boundaries').Boundaries.Element[],
- *   policies: object[],
- *   entryPoints: object[],
- *   tsconfigRootDir?: string,
- * }} options
- * @returns {import('eslint').Linter.Config}
+ * `settings["import/resolver"]` for eslint-module-utils / boundaries import resolution.
+ * @param {string | undefined} tsconfigRootDir
+ * @returns {Record<string, unknown>}
  */
 function importResolverSettings(tsconfigRootDir) {
   if (tsconfigRootDir === undefined) {
@@ -102,6 +96,17 @@ function importResolverSettings(tsconfigRootDir) {
   };
 }
 
+/**
+ * Wires eslint-plugin-boundaries with app-specific maps.
+ * @param {{
+ *   files: string | string[],
+ *   elements: import('eslint-plugin-boundaries').Boundaries.Element[],
+ *   policies: object[],
+ *   entryPoints: object[],
+ *   tsconfigRootDir?: string,
+ * }} options
+ * @returns {import('eslint').Linter.Config}
+ */
 export function createBoundariesConfig({
   files,
   elements,

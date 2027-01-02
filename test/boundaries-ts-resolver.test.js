@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { ESLint } from "eslint";
-import tsParser from "@typescript-eslint/parser";
+import tseslint from "typescript-eslint";
 
 import { createBoundariesConfig } from "../src/boundaries.js";
 
@@ -70,7 +70,7 @@ async function lintTs(dir, blocks) {
         files: ["**/*.ts"],
         languageOptions: {
           sourceType: "module",
-          parser: tsParser,
+          parser: tseslint.parser,
           parserOptions: { ecmaVersion: "latest" },
         },
       },
@@ -101,7 +101,7 @@ function ruleIdsForFile(messages, rel) {
     .map((m) => m.ruleId);
 }
 
-test("createBoundariesConfig sets typescript import resolver", () => {
+test("createBoundariesConfig sets typescript import resolver from tsconfigRootDir", () => {
   const block = createBoundariesConfig({
     files: ["src/**/*.ts"],
     elements,
@@ -109,9 +109,22 @@ test("createBoundariesConfig sets typescript import resolver", () => {
     entryPoints,
     tsconfigRootDir: "/app",
   });
-  const resolver = block.settings?.["import/resolver"];
-  assert.ok(resolver && typeof resolver === "object");
-  assert.ok("typescript" in resolver);
+  assert.deepEqual(block.settings?.["import/resolver"], {
+    typescript: {
+      alwaysTryTypes: true,
+      project: "/app/tsconfig.json",
+    },
+  });
+});
+
+test("createBoundariesConfig defaults typescript import resolver without tsconfigRootDir", () => {
+  const block = createBoundariesConfig({
+    files: ["src/**/*.ts"],
+    elements,
+    policies,
+    entryPoints,
+  });
+  assert.deepEqual(block.settings?.["import/resolver"], { typescript: true });
 });
 
 test("createBoundariesConfig resolves TypeScript alias and extensionless imports", async () => {
