@@ -55,6 +55,9 @@ jobs:
       - name: Print ESLint version
         run: npx eslint --version
 
+      - name: Lint
+        run: npm run lint
+
       - name: Test
         run: npm test
 
@@ -78,6 +81,9 @@ jobs:
 
       - name: Print TypeScript version
         run: npx tsc --version
+
+      - name: Lint
+        run: npm run lint
 
       - name: Test
         run: npm test
