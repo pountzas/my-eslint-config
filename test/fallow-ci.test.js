@@ -47,6 +47,14 @@ function parseTomlStringArray(toml, key) {
   return [...match[1].matchAll(/"([^"]+)"/g)].map((entry) => entry[1]);
 }
 
+function yamlIfCondition(step) {
+  const match = step.match(/^\s+if:\s*(.+)$/m);
+  if (!match) {
+    return "";
+  }
+  return match[1].replace(/\s+#.*$/, "").trim();
+}
+
 function fallowStepIsEnabled(jobText) {
   const normalized = jobText.replace(/\r\n/g, "\n");
   const match = normalized.match(
@@ -56,7 +64,8 @@ function fallowStepIsEnabled(jobText) {
     return false;
   }
   const step = match[1];
-  if (/^\s+if:\s*(false|\$\{\{\s*false\s*\}\})\s*$/m.test(step)) {
+  const condition = yamlIfCondition(step);
+  if (condition === "false" || /^\$\{\{\s*false\s*\}\}$/.test(condition)) {
     return false;
   }
   return /run:\s*npm run fallow -- --fail-on-findings/.test(step);
@@ -87,6 +96,16 @@ test("disabled Fallow CI step is not treated as runnable", () => {
   const disabled = [
     "      - name: Fallow dead-code",
     "        if: false",
+    "        run: npm run fallow -- --fail-on-findings",
+    "",
+  ].join("\n");
+  assert.equal(fallowStepIsEnabled(disabled), false);
+});
+
+test("Fallow CI step disabled with a trailing comment is not treated as runnable", () => {
+  const disabled = [
+    "      - name: Fallow dead-code",
+    "        if: false # disabled",
     "        run: npm run fallow -- --fail-on-findings",
     "",
   ].join("\n");
