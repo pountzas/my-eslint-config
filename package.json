@@ -32,6 +32,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "fallow": "fallow dead-code",
     "lint": "eslint . --max-warnings 0",
     "test": "node --test test/**/*.test.js"
   },
@@ -40,23 +41,27 @@
     "typescript": ">=5"
   },
   "dependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^9.39.1",
     "@next/eslint-plugin-next": "^16.0.5",
-    "eslint-config-expo": "^10.0.0",
+    "eslint-config-expo": "^58.0.4",
+    "eslint-import-resolver-typescript": "^3.10.1",
     "eslint-plugin-boundaries": "^7.4.5",
+    "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "eslint-plugin-testing-library": "^7.13.5",
     "globals": "^16.5.0",
-    "typescript-eslint": "^8.48.0"
+    "typescript-eslint": "^8.59.0"
   },
   "devDependencies": {
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/git": "^10.0.1",
     "conventional-changelog-conventionalcommits": "^8.0.0",
     "eslint": "^9.39.1",
+    "fallow": "4.0.1",
     "react": "^19.3.1",
     "semantic-release": "^25.0.9",
     "semver": "^7.8.6",

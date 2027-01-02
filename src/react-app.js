@@ -11,10 +11,14 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createEslintDisableHygieneBlock,
+  createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
+  IMPORT_PLUGIN,
   SHARED_TYPED_RULES,
 } from "./shared-rules.js";
+import { pountzasPlugin } from "./pountzas-plugin.js";
 
 /**
  * Flat ESLint preset for Vite and Tauri web UIs.
@@ -25,8 +29,13 @@ export function createReactAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
 
   return defineConfig(
     globalIgnores(createBaseIgnores(extraIgnores)),
+    createEslintDisableHygieneBlock(),
     {
       files: TYPED_FILE_PATTERNS,
+      plugins: {
+        pountzas: pountzasPlugin,
+        import: IMPORT_PLUGIN,
+      },
       extends: [
         js.configs.recommended,
         ...tseslint.configs.strictTypeChecked,
@@ -44,6 +53,7 @@ export function createReactAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
       rules: SHARED_TYPED_RULES,
     },
     createTestFilesBlock(testingLibrary.configs["flat/react"]),
+    createMjsTestFilesBlock(),
   );
 }
 

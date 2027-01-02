@@ -11,13 +11,16 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createEslintDisableHygieneBlock,
+  createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
   SHARED_TYPED_RULES,
 } from "./shared-rules.js";
+import { pountzasPlugin } from "./pountzas-plugin.js";
 
 /**
- * eslint-config-expo bundles react-hooks v5; strip it so v7 flat.recommended can register.
+ * eslint-config-expo registers react-hooks; strip it so hooks v7 flat.recommended can register.
  * @param {import('eslint').Linter.Config} entry
  */
 function withoutBundledReactHooks(entry) {
@@ -77,9 +80,13 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
 
   return defineConfig(
     globalIgnores(createBaseIgnores(extraIgnores)),
+    createEslintDisableHygieneBlock(),
     ...expoConfigs,
     {
       files: TYPED_FILE_PATTERNS,
+      plugins: {
+        pountzas: pountzasPlugin,
+      },
       extends: [
         ...tseslint.configs.strictTypeChecked,
         ...tseslint.configs.stylisticTypeChecked,
@@ -90,6 +97,7 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
       rules: SHARED_TYPED_RULES,
     },
     createTestFilesBlock(testingLibrary.configs["flat/react"]),
+    createMjsTestFilesBlock(),
     {
       settings: {
         react: { version: resolveReactVersion(tsconfigRootDir) },

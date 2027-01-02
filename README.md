@@ -29,13 +29,25 @@ Import a factory from the package in your `eslint.config.js` and pass repo-speci
 
 The package ships its own `.d.ts` files for every entry point (`.`, `./react-app`, `./next-app`, `./expo-app`, `./boundaries`), wired through `types` and the `exports` `"types"` conditions in `package.json`. A typed `eslint.config.ts` (or an `eslint.config.mjs` checked with `// @ts-check`) gets the factory option types (`tsconfigRootDir`, `nextRootDir`, `extraIgnores`, and the boundaries maps) and a `Linter.Config[]` return type with no local shim. The declarations import `Linter` from `eslint`, which is already a peer dependency.
 
+## Pre-commit / lint-staged
+
+When `lint-staged` runs ESLint on staged paths, pass **`--no-warn-ignored`** together with **`--max-warnings 0`**. Flat config treats a staged file that matches `ignores` as a warning; that warning counts against `--max-warnings 0` and blocks the commit even though the file is not linted.
+
+```json
+{
+  "*.{js,mjs,cjs,ts,tsx}": "eslint --max-warnings 0 --no-warn-ignored"
+}
+```
+
 ## React Compiler
 
 The **React Compiler build plugin** is out of scope for this package. The ESLint rules from `eslint-plugin-react-hooks` v7—including those in `reactHooks.configs.flat.recommended`—work **without** installing or enabling the Compiler in your bundler. See [eslint-plugin-react-hooks](https://react.dev/reference/eslint-plugin-react-hooks).
 
 Official preset source: [`reactHooks.configs.flat.recommended`](https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks/README.md) (not `recommended-latest`, not `reactHooks.configs.recommended.rules`). Background: [React Compiler 1.0](https://react.dev/blog/2025/10/07/react-compiler-1).
 
-If `React.FC` is not caught by `@typescript-eslint/no-restricted-types` alone, this preset also enables a `no-restricted-syntax` selector for namespaced `React.FC` / `FunctionComponent` types. The same rule also bans vacuous `assert.ok(true)` and `expect(true)` in tests—assert the value or output the test is meant to guard instead.
+All app factories set `linterOptions.reportUnusedDisableDirectives` to **`error`**, so stale `eslint-disable` and `eslint-disable-next-line` comments fail lint. Blanket `/* eslint-disable */` or `// eslint-disable-next-line` without a rule name is banned via `@eslint-community/eslint-comments/no-unlimited-disable`. Name the rule you are suppressing; do not silence the whole file.
+
+If `React.FC` is not caught by `@typescript-eslint/no-restricted-types` alone, this preset also enables a `no-restricted-syntax` selector for namespaced `React.FC` / `FunctionComponent` types. Typed `.ts`/`.tsx` tests and `**/*.test.mjs` Node contract tests ban vacuous `assert.ok(true)` and `expect(true)`—assert the value or output the test is meant to guard instead. `void` inside a `.then`, `.catch`, or `.finally` callback is banned—return the nested promise so the chain waits for it (top-level `void promise.then(...)` stays allowed). `<dialog open>` and `<dialog open={…}>` are banned; call `showModal()` on a ref instead. `new RegExp("…")` with a string literal whose pattern has an empty alternation (`||`, a leading `|`, or a trailing `|`) is rejected unless the pipe is escaped (`\\|`). Import `createMjsTestFilesBlock` from the package root when you wire `.mjs` tests in a custom flat config.
 
 ## Typed TypeScript
 
@@ -59,7 +71,7 @@ For Vite and Tauri web UIs. Builds on:
 
 Test files matching `**/*.{test,spec}.{ts,tsx}` and `__tests__` trees also spread [`testingLibrary.configs['flat/react']`](https://github.com/testing-library/eslint-plugin-testing-library/blob/main/README.md).
 
-**Error-level rules (among others):** `react-hooks/exhaustive-deps`, `react-hooks/set-state-in-effect`, `react-hooks/set-state-in-render`, `react-hooks/refs`, `react-hooks/static-components`, `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/switch-exhaustiveness-check`, `@typescript-eslint/consistent-type-imports`, and `@typescript-eslint/no-restricted-types` (bans `React.FC` and `React.FunctionComponent`—use a plain function and a props type instead).
+**Error-level rules (among others):** unused `eslint-disable` directives (via `linterOptions.reportUnusedDisableDirectives`), `@eslint-community/eslint-comments/no-unlimited-disable`, `react-hooks/exhaustive-deps`, `react-hooks/set-state-in-effect`, `react-hooks/set-state-in-render`, `react-hooks/refs`, `react-hooks/static-components`, `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/no-unsafe-type-assertion` (bans narrowing `as` / angle-bracket casts in app code; off in test files), `@typescript-eslint/switch-exhaustiveness-check`, `@typescript-eslint/consistent-type-imports`, and `@typescript-eslint/no-restricted-types` (bans `React.FC` and `React.FunctionComponent`—use a plain function and a props type instead).
 
 ### `createNextAppConfig({ tsconfigRootDir, nextRootDir })`
 
@@ -75,9 +87,9 @@ Same test-file Testing Library config and the same **error-level** rules as the 
 
 The Expo factory appends a last config entry that sets `settings.react.version` to the React version installed in `tsconfigRootDir` (or `19.0` if React cannot be resolved). `eslint-plugin-react`, which `eslint-config-expo` pulls in, only runs its version detection when that setting is `"detect"`, and that detection calls `context.getFilename()`, which ESLint 10 removed. With the explicit version, `createExpoAppConfig` works on both ESLint 9 and ESLint 10.
 
-### `createBoundariesConfig({ files, elements, policies, entryPoints })`
+### `createBoundariesConfig({ files, elements, policies, entryPoints, tsconfigRootDir? })`
 
-Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map. Internally both rule blocks run on the non-deprecated `boundaries/dependencies` rule (the rule IDs stay `boundaries/element-types` and `boundaries/entry-point`, so existing `eslint-disable` comments keep working), so linting prints no eslint-plugin-boundaries v7 deprecation warnings.
+Helper that wires [`eslint-plugin-boundaries`](https://github.com/javierbrea/eslint-plugin-boundaries) ([npm](https://www.npmjs.com/package/eslint-plugin-boundaries)). It returns one config object; put that object in the flat config array instead of spreading it. Each app passes its own folder map (`elements`, `policies`, `entryPoints`); the preset does not ship one global map. The returned block sets `settings["import/resolver"].typescript` so path aliases and extensionless TypeScript imports resolve for boundary rules—pass `tsconfigRootDir` (usually `import.meta.dirname`) when the app's `tsconfig.json` is not at the ESLint cwd. If you merge or replace `settings` on the returned object, keep `import/resolver` or boundary rules may skip unresolved imports again. Internally both rule blocks run on the non-deprecated `boundaries/dependencies` rule (the rule IDs stay `boundaries/element-types` and `boundaries/entry-point`, so existing `eslint-disable` comments keep working), so linting prints no eslint-plugin-boundaries v7 deprecation warnings.
 
 ## Adding a rule
 

@@ -57,6 +57,11 @@ export type BoundariesElement =
 
 /** Options for {@link createBoundariesConfig}. */
 export interface BoundariesConfigOptions {
+  /**
+   * Absolute path of the folder that holds the app's `tsconfig.json`. When set,
+   * `settings["import/resolver"]` points the TypeScript resolver at that file.
+   */
+  tsconfigRootDir?: string;
   /** Glob patterns the boundaries rules run on. */
   files: string | string[];
   /** The app's element map (`settings["boundaries/elements"]`). */

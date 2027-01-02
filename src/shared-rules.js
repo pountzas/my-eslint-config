@@ -2,6 +2,12 @@
  * @typedef {import('eslint').Linter.Config} LinterConfig
  */
 
+import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
+import importPlugin from "eslint-plugin-import";
+import globals from "globals";
+
+import { pountzasPlugin } from "./pountzas-plugin.js";
+
 const DEFAULT_IGNORES = [
   "node_modules/**",
   "dist/**",
@@ -11,6 +17,28 @@ const DEFAULT_IGNORES = [
 ];
 
 export const TYPED_FILE_PATTERNS = ["**/*.{ts,tsx}"];
+
+/** @type {import('eslint').Linter.RuleEntry} */
+const IMPORT_NO_EXTRANEOUS_DEPENDENCIES = [
+  "error",
+  {
+    devDependencies: [
+      "**/*.{test,spec}.{js,jsx,ts,tsx,mjs}",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/__tests__/**",
+      "**/test/**",
+      "**/*.setup.ts",
+      "**/*TestExtras.ts",
+      "**/.github/**",
+      "**/scripts/**",
+      "**/*.config.{js,cjs,mjs,ts}",
+      "**/eslint.config.{js,cjs,mjs}",
+    ],
+  },
+];
+
+export const IMPORT_PLUGIN = importPlugin;
 
 const TEST_FILE_PATTERNS = [
   "**/*.{test,spec}.{ts,tsx}",
@@ -32,6 +60,53 @@ export const MANDATORY_ERROR_RULES = {
     { prefer: "type-imports" },
   ],
 };
+
+const REACT_FC_SYNTAX_SELECTORS = [
+  {
+    selector:
+      "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FC']",
+    message: "Use a plain function and a props type instead of React.FC.",
+  },
+  {
+    selector:
+      "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FunctionComponent']",
+    message:
+      "Use a plain function and a props type instead of React.FunctionComponent.",
+  },
+];
+
+const PROMISE_VOID_IN_CALLBACK_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(then|catch|finally)$/] > :matches(ArrowFunctionExpression, FunctionExpression) UnaryExpression[operator='void']",
+    message:
+      "Do not mark a nested promise with void inside a .then, .catch, or .finally callback. Return the promise so the chain waits for it (this may flag intentional void—prefer return when recovery must finish before the chain continues).",
+  },
+];
+
+const DIALOG_OPEN_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name='dialog'] > JSXAttribute[name.name='open']",
+    message:
+      "Do not use the open attribute on <dialog>. Call showModal() on a ref when you need a modal dialog.",
+  },
+];
+
+export const VACUOUS_TEST_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.type='MemberExpression'][callee.object.name='assert'][callee.computed=false][callee.property.name='ok'][arguments.0.type='Literal'][arguments.0.value=true]",
+    message:
+      "Do not assert a literal true. Assert the value or output the test is meant to guard.",
+  },
+  {
+    selector:
+      "CallExpression[callee.name='expect'][arguments.0.type='Literal'][arguments.0.value=true]",
+    message:
+      "Do not assert a literal true. Assert the value or output the test is meant to guard.",
+  },
+];
 
 export const SHARED_TYPED_RULES = {
   ...MANDATORY_ERROR_RULES,
@@ -74,32 +149,40 @@ export const SHARED_TYPED_RULES = {
   ],
   "no-restricted-syntax": [
     "error",
-    {
-      selector:
-        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FC']",
-      message:
-        "Use a plain function and a props type instead of React.FC.",
-    },
-    {
-      selector:
-        "TSTypeReference > TSQualifiedName[left.name='React'][right.name='FunctionComponent']",
-      message:
-        "Use a plain function and a props type instead of React.FunctionComponent.",
-    },
-    {
-      selector:
-        "CallExpression[callee.type='MemberExpression'][callee.object.name='assert'][callee.computed=false][callee.property.name='ok'][arguments.0.type='Literal'][arguments.0.value=true]",
-      message:
-        "Do not assert a literal true. Assert the value or output the test is meant to guard.",
-    },
-    {
-      selector:
-        "CallExpression[callee.name='expect'][arguments.0.type='Literal'][arguments.0.value=true]",
-      message:
-        "Do not assert a literal true. Assert the value or output the test is meant to guard.",
-    },
+    ...REACT_FC_SYNTAX_SELECTORS,
+    ...VACUOUS_TEST_SELECTORS,
+    ...PROMISE_VOID_IN_CALLBACK_SELECTORS,
+    ...DIALOG_OPEN_SELECTORS,
   ],
+  "pountzas/no-empty-regex-alternation": "error",
+  "@typescript-eslint/no-unsafe-type-assertion": "error",
+  "import/no-extraneous-dependencies": IMPORT_NO_EXTRANEOUS_DEPENDENCIES,
 };
+
+export const MJS_TEST_FILE_PATTERNS = ["**/*.test.mjs"];
+
+const VACUOUS_AND_REGEX_TEST_RULES = {
+  "no-restricted-syntax": ["error", ...VACUOUS_TEST_SELECTORS],
+  "pountzas/no-empty-regex-alternation": "error",
+};
+
+/**
+ * @returns {LinterConfig}
+ */
+export function createMjsTestFilesBlock() {
+  return {
+    files: MJS_TEST_FILE_PATTERNS,
+    plugins: {
+      pountzas: pountzasPlugin,
+    },
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: globals.node,
+    },
+    rules: VACUOUS_AND_REGEX_TEST_RULES,
+  };
+}
 
 /** @type {Record<string, import('eslint').Linter.RuleEntry>} */
 const TEST_RELAXATION_RULES = {
@@ -109,6 +192,7 @@ const TEST_RELAXATION_RULES = {
   "@typescript-eslint/no-unsafe-call": "off",
   "@typescript-eslint/no-unsafe-return": "off",
   "@typescript-eslint/no-unsafe-argument": "off",
+  "@typescript-eslint/no-unsafe-type-assertion": "off",
   "@typescript-eslint/require-await": "off",
 };
 
@@ -164,6 +248,24 @@ function normalizeConfigList(configs) {
  */
 export function createBaseIgnores(extraIgnores = []) {
   return [...DEFAULT_IGNORES, ...extraIgnores];
+}
+
+/**
+ * Unused `eslint-disable` comments and blanket disables without rule names.
+ * @returns {LinterConfig}
+ */
+export function createEslintDisableHygieneBlock() {
+  return {
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+    },
+    plugins: {
+      "@eslint-community/eslint-comments": eslintComments,
+    },
+    rules: {
+      "@eslint-community/eslint-comments/no-unlimited-disable": "error",
+    },
+  };
 }
 
 /**

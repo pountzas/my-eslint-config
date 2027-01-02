@@ -3,10 +3,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 
 export default defineConfig(
-  globalIgnores(["node_modules/**", "coverage/**"]),
+  globalIgnores(["node_modules/**", "coverage/**", "fixtures/**"]),
   js.configs.recommended,
   {
-    files: ["**/*.js"],
+    files: ["**/*.{js,mjs}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

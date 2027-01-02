@@ -12,7 +12,11 @@ import { createBoundariesConfig } from "../src/boundaries.js";
 import { createExpoAppConfig } from "../src/expo-app.js";
 import { createNextAppConfig } from "../src/next-app.js";
 import { createReactAppConfig } from "../src/react-app.js";
-import { MANDATORY_ERROR_RULES, ruleSeverity } from "../src/shared-rules.js";
+import {
+  MANDATORY_ERROR_RULES,
+  MJS_TEST_FILE_PATTERNS,
+  ruleSeverity,
+} from "../src/shared-rules.js";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = dirname(testDir);
@@ -210,6 +214,30 @@ test("README says createBoundariesConfig returns one object", () => {
   );
 });
 
+/** @param {string} readme */
+function readmeLintStagedJsonFence(readme) {
+  const heading = "## Pre-commit / lint-staged";
+  const start = readme.indexOf(heading);
+  assert.notEqual(start, -1, "README must include a lint-staged section");
+  const after = readme.slice(start + heading.length);
+  const nextHeading = after.search(/\n## /);
+  const section = nextHeading === -1 ? after : after.slice(0, nextHeading);
+  const match = section.match(/```json\s*\r?\n([\s\S]*?)\r?\n```/);
+  assert.ok(match, "lint-staged section must include a json code block");
+  return match[1];
+}
+
+test("README documents lint-staged with --max-warnings 0 and --no-warn-ignored", () => {
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  assert.match(readme, /lint-staged/i);
+  const fence = readmeLintStagedJsonFence(readme);
+  assert.match(
+    fence,
+    /eslint --max-warnings 0 --no-warn-ignored/,
+    "lint-staged snippet must run eslint --max-warnings 0 --no-warn-ignored",
+  );
+});
+
 test("test files receive testing-library flat/react config", () => {
   const configs = createReactAppConfig({ tsconfigRootDir });
   const rules = collectTestFileRules(configs);
@@ -217,6 +245,81 @@ test("test files receive testing-library flat/react config", () => {
     Object.keys(rules).some((key) => key.startsWith("testing-library/")),
     "test block should include testing-library rules",
   );
+});
+
+/** @param {import('eslint').Linter.Config[]} configs */
+function assertMjsVacuousAndRegexBlock(configs) {
+  const mjsBlock = configs.find((entry) => {
+    const patterns = flattenFilePatterns(entry.files);
+    return patterns.some((pattern) => pattern === MJS_TEST_FILE_PATTERNS[0]);
+  });
+  assert.ok(mjsBlock, "expected a config block for *.test.mjs");
+  assert.equal(
+    ruleSeverity(mjsBlock.rules, "pountzas/no-empty-regex-alternation"),
+    "error",
+  );
+  const syntax = mjsBlock.rules?.["no-restricted-syntax"];
+  assert.ok(Array.isArray(syntax));
+  const selectors = syntax.slice(1);
+  assert.ok(
+    selectors.some(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        "selector" in item &&
+        String(item.selector).includes("assert"),
+    ),
+    "mjs block should ban vacuous assert.ok(true)",
+  );
+}
+
+test("app factories apply vacuous and regex rules to .test.mjs", () => {
+  assertMjsVacuousAndRegexBlock(createReactAppConfig({ tsconfigRootDir }));
+  assertMjsVacuousAndRegexBlock(
+    createNextAppConfig({ tsconfigRootDir, nextRootDir: tsconfigRootDir }),
+  );
+  assertMjsVacuousAndRegexBlock(createExpoAppConfig({ tsconfigRootDir }));
+});
+
+/** @param {import('eslint').Linter.Config[]} configs */
+function assertEslintDisableHygiene(configs) {
+  const hygiene = configs.find(
+    (entry) =>
+      entry.linterOptions?.reportUnusedDisableDirectives === "error" &&
+      entry.plugins?.["@eslint-community/eslint-comments"] &&
+      entry.rules?.["@eslint-community/eslint-comments/no-unlimited-disable"] ===
+        "error",
+  );
+  assert.ok(
+    hygiene,
+    "expected a config entry with unused-disable errors and no-unlimited-disable",
+  );
+}
+
+test("app factories enforce eslint-disable hygiene", () => {
+  assertEslintDisableHygiene(createReactAppConfig({ tsconfigRootDir }));
+  assertEslintDisableHygiene(
+    createNextAppConfig({ tsconfigRootDir, nextRootDir: tsconfigRootDir }),
+  );
+  assertEslintDisableHygiene(createExpoAppConfig({ tsconfigRootDir }));
+});
+
+/** @param {import('eslint').Linter.Config[]} configs */
+function assertImportExtraneousError(configs) {
+  const rules = collectProductionTypedRules(configs);
+  assert.equal(
+    ruleSeverity(rules, "import/no-extraneous-dependencies"),
+    "error",
+    "expected import/no-extraneous-dependencies to be error",
+  );
+}
+
+test("app factories enable import/no-extraneous-dependencies as error", () => {
+  assertImportExtraneousError(createReactAppConfig({ tsconfigRootDir }));
+  assertImportExtraneousError(
+    createNextAppConfig({ tsconfigRootDir, nextRootDir: tsconfigRootDir }),
+  );
+  assertImportExtraneousError(createExpoAppConfig({ tsconfigRootDir }));
 });
 
 test("createExpoAppConfig ends with an explicit settings.react.version (never \"detect\")", () => {

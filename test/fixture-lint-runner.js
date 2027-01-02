@@ -18,6 +18,12 @@ const repoRoot = dirname(testDir);
  *       config: string;
  *       expectedRuleId: string;
  *       expectedMessageIncludes?: string;
+ *       expectedCount?: number;
+ *     }
+ *   | {
+ *       file: string;
+ *       config: string;
+ *       expectedRuleCounts: Record<string, number>;
  *     }
  *   | {
  *       file: string;
@@ -33,6 +39,11 @@ const repoRoot = dirname(testDir);
  *       file: string;
  *       config: string;
  *       absentRuleIds: string[];
+ *     }
+ *   | {
+ *       file: string;
+ *       config: string;
+ *       expectedUnusedDisableDirectives: number;
  *     }
  * )} FixtureLintCase
  */
@@ -110,6 +121,162 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     errorCount: 0,
   },
+  {
+    file: "bad-vacuous-mjs.test.mjs",
+    config: "eslint.config.js",
+    expectedRuleCounts: {
+      "no-restricted-syntax": 2,
+      "pountzas/no-empty-regex-alternation": 1,
+    },
+  },
+  {
+    file: "bad-empty-regex-alt.test.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "pountzas/no-empty-regex-alternation",
+    expectedMessageIncludes: "empty alternation",
+    expectedCount: 3,
+  },
+  {
+    file: "bad-regexp-call.test.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "pountzas/no-empty-regex-alternation",
+    expectedMessageIncludes: "empty alternation",
+  },
+  {
+    file: "ok-regex-alt.test.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-mjs-top-level-await.test.mjs",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "bad-void-promise-callbacks.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "Return the promise",
+    expectedCount: 3,
+  },
+  {
+    file: "ok-void-in-receiver-callback.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-return-promise-from-catch.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-top-level-void-promise.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "bad-dialog-open.tsx",
+    config: "eslint.config.js",
+    expectedRuleId: "no-restricted-syntax",
+    expectedMessageIncludes: "showModal()",
+    expectedCount: 2,
+  },
+  {
+    file: "ok-dialog-ref.test.tsx",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "bad-unsafe-type-assertion.ts",
+    config: "eslint.config.js",
+    expectedRuleCounts: {
+      "@typescript-eslint/no-unsafe-type-assertion": 2,
+    },
+  },
+  {
+    file: "bad-unsafe-type-assertion.ts",
+    config: "eslint.config.next.js",
+    expectedRuleCounts: {
+      "@typescript-eslint/no-unsafe-type-assertion": 2,
+    },
+  },
+  {
+    file: "bad-unsafe-type-assertion.ts",
+    config: "eslint.config.expo.js",
+    expectedRuleCounts: {
+      "@typescript-eslint/no-unsafe-type-assertion": 2,
+    },
+  },
+  {
+    file: "ok-unsafe-type-assertion.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "relaxed-unsafe-type-assertion.test.ts",
+    config: "eslint.config.js",
+    absentRuleIds: ["@typescript-eslint/no-unsafe-type-assertion"],
+  },
+  {
+    file: "bad-unused-eslint-disable-next-line.ts",
+    config: "eslint.config.js",
+    expectedUnusedDisableDirectives: 1,
+  },
+  {
+    file: "bad-unused-eslint-disable-next-line.ts",
+    config: "eslint.config.next.js",
+    expectedUnusedDisableDirectives: 1,
+  },
+  {
+    file: "bad-unused-eslint-disable-next-line.ts",
+    config: "eslint.config.expo.js",
+    expectedUnusedDisableDirectives: 1,
+  },
+  {
+    file: "bad-blanket-eslint-disable.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable.ts",
+    config: "eslint.config.next.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable.ts",
+    config: "eslint.config.expo.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable-next-line.ts",
+    config: "eslint.config.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable-next-line.ts",
+    config: "eslint.config.next.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "bad-blanket-eslint-disable-next-line.ts",
+    config: "eslint.config.expo.js",
+    expectedRuleId: "@eslint-community/eslint-comments/no-unlimited-disable",
+  },
+  {
+    file: "ok-named-eslint-disable.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-named-eslint-disable.ts",
+    config: "eslint.config.next.js",
+    errorCount: 0,
+  },
+  {
+    file: "ok-named-eslint-disable.ts",
+    config: "eslint.config.expo.js",
+    errorCount: 0,
+  },
 ];
 
 /** @param {string} configFileName */
@@ -151,6 +318,20 @@ export async function assertFixtureCase(caseRow) {
     return;
   }
 
+  if ("expectedUnusedDisableDirectives" in caseRow) {
+    const unused = messages.filter(
+      (message) =>
+        message.ruleId === null &&
+        /Unused eslint-disable directive/i.test(message.message ?? ""),
+    );
+    assert.equal(
+      unused.length,
+      caseRow.expectedUnusedDisableDirectives,
+      `fixtures/${caseRow.file} should report ${caseRow.expectedUnusedDisableDirectives} unused eslint-disable directive(s), got ${unused.length}`,
+    );
+    return;
+  }
+
   if ("expectedRuleId" in caseRow) {
     const matching = messages.filter(
       (message) => message.ruleId === caseRow.expectedRuleId,
@@ -159,12 +340,31 @@ export async function assertFixtureCase(caseRow) {
       matching.length > 0,
       `fixtures/${caseRow.file} should report ${caseRow.expectedRuleId}`,
     );
+    if ("expectedCount" in caseRow && caseRow.expectedCount !== undefined) {
+      assert.equal(
+        matching.length,
+        caseRow.expectedCount,
+        `fixtures/${caseRow.file} should report ${caseRow.expectedRuleId} exactly ${caseRow.expectedCount} time(s)`,
+      );
+    }
     if ("expectedMessageIncludes" in caseRow && caseRow.expectedMessageIncludes) {
       assert.ok(
         matching.some((message) =>
           (message.message ?? "").includes(caseRow.expectedMessageIncludes),
         ),
         `fixtures/${caseRow.file} should include message text "${caseRow.expectedMessageIncludes}" on ${caseRow.expectedRuleId}`,
+      );
+    }
+    return;
+  }
+
+  if ("expectedRuleCounts" in caseRow) {
+    for (const [ruleId, count] of Object.entries(caseRow.expectedRuleCounts)) {
+      const hits = messages.filter((message) => message.ruleId === ruleId);
+      assert.equal(
+        hits.length,
+        count,
+        `fixtures/${caseRow.file} should report ${ruleId} exactly ${count} time(s), got ${hits.length}`,
       );
     }
     return;
