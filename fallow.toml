@@ -1,2 +1,6 @@
 ignorePatterns = ["fixtures/**"]
-ignoreDependencies = ["react", "eslint-import-resolver-typescript"]
+ignoreDependencies = [
+  "react",
+  "eslint-import-resolver-typescript",
+  "conventional-changelog-conventionalcommits",
+]
