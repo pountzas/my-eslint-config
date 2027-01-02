@@ -29,3 +29,14 @@ test("hasEmptyRegexAlternation flags empty branches inside groups and lookaheads
 test("hasEmptyRegexAlternation still flags lone pipe pattern", () => {
   assert.equal(hasEmptyRegexAlternation("|"), true);
 });
+
+test("hasEmptyRegexAlternation does not flag empty groups without alternation", () => {
+  assert.equal(hasEmptyRegexAlternation("()"), false);
+  assert.equal(hasEmptyRegexAlternation("(?:)"), false);
+  assert.equal(hasEmptyRegexAlternation("(?<name>)"), false);
+});
+
+test("hasEmptyRegexAlternation regression guard for valid groups and escapes", () => {
+  assert.equal(hasEmptyRegexAlternation("\\(|a"), false);
+  assert.equal(hasEmptyRegexAlternation("(?<name>a|b)"), false);
+});
