@@ -102,17 +102,18 @@ function ruleIdsForFile(messages, rel) {
 }
 
 test("createBoundariesConfig sets typescript import resolver from tsconfigRootDir", () => {
+  const root = "/app";
   const block = createBoundariesConfig({
     files: ["src/**/*.ts"],
     elements,
     policies,
     entryPoints,
-    tsconfigRootDir: "/app",
+    tsconfigRootDir: root,
   });
   assert.deepEqual(block.settings?.["import/resolver"], {
     typescript: {
       alwaysTryTypes: true,
-      project: "/app/tsconfig.json",
+      project: join(root, "tsconfig.json"),
     },
   });
 });
@@ -125,6 +126,34 @@ test("createBoundariesConfig defaults typescript import resolver without tsconfi
     entryPoints,
   });
   assert.deepEqual(block.settings?.["import/resolver"], { typescript: true });
+});
+
+test("createBoundariesConfig defaults typescript import resolver when tsconfigRootDir is empty", () => {
+  const block = createBoundariesConfig({
+    files: ["src/**/*.ts"],
+    elements,
+    policies,
+    entryPoints,
+    tsconfigRootDir: "",
+  });
+  assert.deepEqual(block.settings?.["import/resolver"], { typescript: true });
+});
+
+test("createBoundariesConfig normalizes trailing slash on tsconfigRootDir for project path", () => {
+  const root = "/app/";
+  const block = createBoundariesConfig({
+    files: ["src/**/*.ts"],
+    elements,
+    policies,
+    entryPoints,
+    tsconfigRootDir: root,
+  });
+  const resolver = block.settings?.["import/resolver"];
+  assert.equal(
+    resolver?.typescript?.project,
+    join(root, "tsconfig.json"),
+    "project path must not contain a double path separator",
+  );
 });
 
 test("createBoundariesConfig resolves TypeScript alias and extensionless imports", async () => {
