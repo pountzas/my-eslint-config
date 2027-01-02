@@ -181,6 +181,37 @@ export const FIXTURE_LINT_CASES = [
     config: "eslint.config.js",
     errorCount: 0,
   },
+  {
+    file: "bad-unsafe-type-assertion.ts",
+    config: "eslint.config.js",
+    expectedRuleCounts: {
+      "@typescript-eslint/no-unsafe-type-assertion": 2,
+    },
+  },
+  {
+    file: "bad-unsafe-type-assertion.ts",
+    config: "eslint.config.next.js",
+    expectedRuleCounts: {
+      "@typescript-eslint/no-unsafe-type-assertion": 2,
+    },
+  },
+  {
+    file: "bad-unsafe-type-assertion.ts",
+    config: "eslint.config.expo.js",
+    expectedRuleCounts: {
+      "@typescript-eslint/no-unsafe-type-assertion": 2,
+    },
+  },
+  {
+    file: "ok-unsafe-type-assertion.ts",
+    config: "eslint.config.js",
+    errorCount: 0,
+  },
+  {
+    file: "relaxed-unsafe-type-assertion.test.ts",
+    config: "eslint.config.js",
+    absentRuleIds: ["@typescript-eslint/no-unsafe-type-assertion"],
+  },
 ];
 
 /** @param {string} configFileName */

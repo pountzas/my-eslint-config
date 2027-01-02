@@ -131,6 +131,7 @@ export const SHARED_TYPED_RULES = {
     ...DIALOG_OPEN_SELECTORS,
   ],
   "pountzas/no-empty-regex-alternation": "error",
+  "@typescript-eslint/no-unsafe-type-assertion": "error",
 };
 
 export const MJS_TEST_FILE_PATTERNS = ["**/*.test.mjs"];
@@ -166,6 +167,7 @@ const TEST_RELAXATION_RULES = {
   "@typescript-eslint/no-unsafe-call": "off",
   "@typescript-eslint/no-unsafe-return": "off",
   "@typescript-eslint/no-unsafe-argument": "off",
+  "@typescript-eslint/no-unsafe-type-assertion": "off",
   "@typescript-eslint/require-await": "off",
 };
 
