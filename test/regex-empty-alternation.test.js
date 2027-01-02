@@ -16,4 +16,16 @@ test("hasEmptyRegexAlternation allows valid alternation and escaped pipes", () =
   assert.equal(hasEmptyRegexAlternation("x\\||y"), false);
   assert.equal(hasEmptyRegexAlternation("[|]"), false);
   assert.equal(hasEmptyRegexAlternation("a[|]b"), false);
+  assert.equal(hasEmptyRegexAlternation(""), false);
+});
+
+test("hasEmptyRegexAlternation flags empty branches inside groups and lookaheads", () => {
+  assert.equal(hasEmptyRegexAlternation("(a|)"), true);
+  assert.equal(hasEmptyRegexAlternation("(|a)"), true);
+  assert.equal(hasEmptyRegexAlternation("(?:|a)"), true);
+  assert.equal(hasEmptyRegexAlternation("a(?=|)"), true);
+});
+
+test("hasEmptyRegexAlternation still flags lone pipe pattern", () => {
+  assert.equal(hasEmptyRegexAlternation("|"), true);
 });

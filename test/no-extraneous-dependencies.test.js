@@ -51,6 +51,13 @@ function messagesForRule(results, ruleId) {
   );
 }
 
+/** @param {import('eslint').ESLint.LintResult[]} results */
+function fatalMessages(results) {
+  return results.flatMap((file) =>
+    (file.messages ?? []).filter((message) => message.fatal === true),
+  );
+}
+
 /** @param {string} root @param {string} packageName */
 function stubInstalledPackage(root, packageName) {
   const segments = packageName.split("/");
@@ -63,6 +70,15 @@ function stubInstalledPackage(root, packageName) {
   writeFileSync(
     join(pkgDir, "index.js"),
     "export default function stub() { return \"x\"; }\n",
+  );
+}
+
+/** @param {string} root */
+function stubVitestPackage(root) {
+  stubInstalledPackage(root, "vitest");
+  writeFileSync(
+    join(root, "node_modules", "vitest", "config.js"),
+    "export function defineConfig(config) { return config; }\n",
   );
 }
 
@@ -172,21 +188,40 @@ for (const factory of FACTORIES) {
     const root = mkdtempSync(join(tmpdir(), "extraneous-vite-config-"));
     try {
       writeMinimalProject(root);
-      stubInstalledPackage(root, "vitest");
+      stubVitestPackage(root);
       writeFileSync(
         join(root, "vite.config.ts"),
         'import { defineConfig } from "vitest/config";\nexport default defineConfig({});\n',
       );
-      const results = await lintProject(
+      writeFileSync(
+        join(root, "src", "app.ts"),
+        'import { defineConfig } from "vitest/config";\nexport const cfg = defineConfig;\n',
+      );
+      const configResults = await lintProject(
         root,
         factory.config(root),
         ["vite.config.ts"],
       );
-      const hits = messagesForRule(
-        results,
+      const configHits = messagesForRule(
+        configResults,
         "import/no-extraneous-dependencies",
       );
-      assert.equal(hits.length, 0, hits.map((h) => h.message).join("\n"));
+      assert.equal(
+        configHits.length,
+        0,
+        configHits.map((h) => h.message).join("\n"),
+      );
+      const appResults = await lintProject(root, factory.config(root), [
+        "src/app.ts",
+      ]);
+      const appHits = messagesForRule(
+        appResults,
+        "import/no-extraneous-dependencies",
+      );
+      assert.ok(
+        appHits.length > 0,
+        "expected vitest/config import in src/app.ts to be reported",
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -249,7 +284,7 @@ test("allows vitest.setup.ts and workflow *.test.ts globs", async () => {
       }),
     );
     mkdirSync(join(root, "src"), { recursive: true });
-    stubInstalledPackage(root, "vitest");
+    stubVitestPackage(root);
     stubInstalledPackage(root, "@testing-library/jest-dom");
     mkdirSync(join(root, "test"), { recursive: true });
     mkdirSync(join(root, ".github", "workflows"), { recursive: true });
@@ -272,6 +307,11 @@ test("allows vitest.setup.ts and workflow *.test.ts globs", async () => {
       ".github/workflows/ci.yml.test.ts",
     ]);
     const srcTest = await lintProject(root, config, ["src/test/setup.ts"]);
+    assert.equal(
+      fatalMessages(workflow).length,
+      0,
+      `workflow file must parse: ${fatalMessages(workflow).map((m) => m.message).join("\n")}`,
+    );
     for (const results of [setup, workflow, srcTest]) {
       const hits = messagesForRule(
         results,

@@ -134,6 +134,88 @@ class CheckClippyAllowScopeTests(unittest.TestCase):
         self.write("src/lib.rs", "pub fn ok() {}\n")
         self.assertEqual(checker.main([str(self.root)]), 0)
 
+    def test_one_line_item_allow_before_mod_fails(self) -> None:
+        self.write(
+            "src/lib.rs",
+            "#[allow(clippy::cast_possible_truncation)] mod m;\n",
+        )
+        self.assertEqual(len(self.scan()), 1)
+
+    def test_pub_on_separate_line_before_mod_fails(self) -> None:
+        self.write(
+            "src/lib.rs",
+            "#[allow(clippy::cast_possible_truncation)]\npub\nmod m;\n",
+        )
+        self.assertEqual(len(self.scan()), 1)
+
+    def test_inner_allow_paren_on_next_line_fails_without_reason(self) -> None:
+        self.write(
+            "build.rs",
+            "#![allow\n(clippy::print_stdout)]\nfn main() {}\n",
+        )
+        errors = self.scan()
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unreasoned", errors[0])
+
+    def test_cast_path_allows_whitespace(self) -> None:
+        self.write(
+            "src/lib.rs",
+            "#[allow(clippy :: cast_lossless)]\nmod m;\n",
+        )
+        self.assertEqual(len(self.scan()), 1)
+
+    def test_block_comment_before_mod_still_fails(self) -> None:
+        self.write(
+            "src/lib.rs",
+            "/* agent note */\n#[allow(clippy::cast_sign_loss)]\nmod m;\n",
+        )
+        self.assertEqual(len(self.scan()), 1)
+
+    def test_bracket_inside_reason_string_does_not_break_parsing(self) -> None:
+        self.write(
+            "src/lib.rs",
+            '#[allow(clippy::too_many_lines, reason = "nested ] bracket")]\npub fn ok() {}\n',
+        )
+        self.assertEqual(self.scan(), [])
+
+    def test_cast_in_reason_string_on_mod_allow_not_flagged(self) -> None:
+        self.write(
+            "src/lib.rs",
+            '#[allow(clippy::too_many_lines, reason = "mentions clippy::cast_possible_truncation")]\nmod m;\n',
+        )
+        self.assertEqual(self.scan(), [])
+
+    def test_cast_in_line_comment_before_mod_not_flagged(self) -> None:
+        self.write(
+            "src/lib.rs",
+            "// clippy::cast_possible_truncation\nmod m;\n",
+        )
+        self.assertEqual(self.scan(), [])
+
+    def test_block_comment_reason_marker_does_not_satisfy_inner_allow(self) -> None:
+        self.write(
+            "build.rs",
+            "/* reason = \"ignored\" */\n#![allow(clippy::print_stdout)]\nfn main() {}\n",
+        )
+        errors = self.scan()
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unreasoned", errors[0])
+
+    def test_cast_in_raw_string_before_mod_not_flagged(self) -> None:
+        self.write(
+            "src/lib.rs",
+            'const _DOC: &str = r#"clippy::cast_possible_truncation"#;\nmod m;\n',
+        )
+        self.assertEqual(self.scan(), [])
+
+    def test_missing_scan_root_exits_nonzero(self) -> None:
+        missing = self.root / "no-such-crate"
+        self.assertEqual(checker.main([str(missing)]), 1)
+
+    def test_file_scan_root_exits_nonzero(self) -> None:
+        file_root = self.write("src/lib.rs", "pub fn ok() {}\n")
+        self.assertEqual(checker.main([str(file_root)]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

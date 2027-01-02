@@ -125,7 +125,7 @@ test("createBoundariesConfig defaults typescript import resolver without tsconfi
     policies,
     entryPoints,
   });
-  assert.deepEqual(block.settings?.["import/resolver"], { typescript: true });
+  assert.deepEqual(block.settings?.["import/resolver"], { typescript: {} });
 });
 
 test("createBoundariesConfig defaults typescript import resolver when tsconfigRootDir is empty", () => {
@@ -136,7 +136,7 @@ test("createBoundariesConfig defaults typescript import resolver when tsconfigRo
     entryPoints,
     tsconfigRootDir: "",
   });
-  assert.deepEqual(block.settings?.["import/resolver"], { typescript: true });
+  assert.deepEqual(block.settings?.["import/resolver"], { typescript: {} });
 });
 
 test("createBoundariesConfig normalizes trailing slash on tsconfigRootDir for project path", () => {
