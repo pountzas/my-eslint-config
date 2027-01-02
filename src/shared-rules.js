@@ -2,6 +2,7 @@
  * @typedef {import('eslint').Linter.Config} LinterConfig
  */
 
+import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import globals from "globals";
 
 import { pountzasPlugin } from "./pountzas-plugin.js";
@@ -223,6 +224,24 @@ function normalizeConfigList(configs) {
  */
 export function createBaseIgnores(extraIgnores = []) {
   return [...DEFAULT_IGNORES, ...extraIgnores];
+}
+
+/**
+ * Unused `eslint-disable` comments and blanket disables without rule names.
+ * @returns {LinterConfig}
+ */
+export function createEslintDisableHygieneBlock() {
+  return {
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+    },
+    plugins: {
+      "@eslint-community/eslint-comments": eslintComments,
+    },
+    rules: {
+      "@eslint-community/eslint-comments/no-unlimited-disable": "error",
+    },
+  };
 }
 
 /**

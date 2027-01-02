@@ -40,6 +40,7 @@
     "typescript": ">=5"
   },
   "dependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^9.39.1",
     "@next/eslint-plugin-next": "^16.0.5",
     "eslint-config-expo": "^10.0.0",

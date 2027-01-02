@@ -11,6 +11,7 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createEslintDisableHygieneBlock,
   createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
@@ -27,6 +28,7 @@ export function createReactAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
 
   return defineConfig(
     globalIgnores(createBaseIgnores(extraIgnores)),
+    createEslintDisableHygieneBlock(),
     {
       files: TYPED_FILE_PATTERNS,
       plugins: {

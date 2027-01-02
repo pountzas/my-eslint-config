@@ -45,6 +45,8 @@ The **React Compiler build plugin** is out of scope for this package. The ESLint
 
 Official preset source: [`reactHooks.configs.flat.recommended`](https://github.com/facebook/react/blob/main/packages/eslint-plugin-react-hooks/README.md) (not `recommended-latest`, not `reactHooks.configs.recommended.rules`). Background: [React Compiler 1.0](https://react.dev/blog/2025/10/07/react-compiler-1).
 
+All app factories set `linterOptions.reportUnusedDisableDirectives` to **`error`**, so stale `eslint-disable` and `eslint-disable-next-line` comments fail lint. Blanket `/* eslint-disable */` or `// eslint-disable-next-line` without a rule name is banned via `@eslint-community/eslint-comments/no-unlimited-disable`. Name the rule you are suppressing; do not silence the whole file.
+
 If `React.FC` is not caught by `@typescript-eslint/no-restricted-types` alone, this preset also enables a `no-restricted-syntax` selector for namespaced `React.FC` / `FunctionComponent` types. Typed `.ts`/`.tsx` tests and `**/*.test.mjs` Node contract tests ban vacuous `assert.ok(true)` and `expect(true)`—assert the value or output the test is meant to guard instead. `void` inside a `.then`, `.catch`, or `.finally` callback is banned—return the nested promise so the chain waits for it (top-level `void promise.then(...)` stays allowed). `<dialog open>` and `<dialog open={…}>` are banned; call `showModal()` on a ref instead. `new RegExp("…")` with a string literal whose pattern has an empty alternation (`||`, a leading `|`, or a trailing `|`) is rejected unless the pipe is escaped (`\\|`). Import `createMjsTestFilesBlock` from the package root when you wire `.mjs` tests in a custom flat config.
 
 ## Typed TypeScript
@@ -69,7 +71,7 @@ For Vite and Tauri web UIs. Builds on:
 
 Test files matching `**/*.{test,spec}.{ts,tsx}` and `__tests__` trees also spread [`testingLibrary.configs['flat/react']`](https://github.com/testing-library/eslint-plugin-testing-library/blob/main/README.md).
 
-**Error-level rules (among others):** `react-hooks/exhaustive-deps`, `react-hooks/set-state-in-effect`, `react-hooks/set-state-in-render`, `react-hooks/refs`, `react-hooks/static-components`, `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/no-unsafe-type-assertion` (bans narrowing `as` / angle-bracket casts in app code; off in test files), `@typescript-eslint/switch-exhaustiveness-check`, `@typescript-eslint/consistent-type-imports`, and `@typescript-eslint/no-restricted-types` (bans `React.FC` and `React.FunctionComponent`—use a plain function and a props type instead).
+**Error-level rules (among others):** unused `eslint-disable` directives (via `linterOptions.reportUnusedDisableDirectives`), `@eslint-community/eslint-comments/no-unlimited-disable`, `react-hooks/exhaustive-deps`, `react-hooks/set-state-in-effect`, `react-hooks/set-state-in-render`, `react-hooks/refs`, `react-hooks/static-components`, `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-non-null-assertion`, `@typescript-eslint/no-unsafe-type-assertion` (bans narrowing `as` / angle-bracket casts in app code; off in test files), `@typescript-eslint/switch-exhaustiveness-check`, `@typescript-eslint/consistent-type-imports`, and `@typescript-eslint/no-restricted-types` (bans `React.FC` and `React.FunctionComponent`—use a plain function and a props type instead).
 
 ### `createNextAppConfig({ tsconfigRootDir, nextRootDir })`
 

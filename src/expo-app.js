@@ -11,6 +11,7 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createEslintDisableHygieneBlock,
   createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
@@ -79,6 +80,7 @@ export function createExpoAppConfig({ tsconfigRootDir, extraIgnores = [] }) {
 
   return defineConfig(
     globalIgnores(createBaseIgnores(extraIgnores)),
+    createEslintDisableHygieneBlock(),
     ...expoConfigs,
     {
       files: TYPED_FILE_PATTERNS,

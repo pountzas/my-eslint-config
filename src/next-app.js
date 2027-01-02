@@ -11,6 +11,7 @@ import tseslint from "typescript-eslint";
 import {
   TYPED_FILE_PATTERNS,
   createBaseIgnores,
+  createEslintDisableHygieneBlock,
   createMjsTestFilesBlock,
   createTestFilesBlock,
   createTypedLanguageOptions,
@@ -31,6 +32,7 @@ export function createNextAppConfig({
 
   return defineConfig(
     globalIgnores(createBaseIgnores(extraIgnores)),
+    createEslintDisableHygieneBlock(),
     {
       files: TYPED_FILE_PATTERNS,
       plugins: {
