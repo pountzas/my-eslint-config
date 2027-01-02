@@ -102,17 +102,18 @@ function ruleIdsForFile(messages, rel) {
 }
 
 test("createBoundariesConfig sets typescript import resolver from tsconfigRootDir", () => {
+  const root = "/app";
   const block = createBoundariesConfig({
     files: ["src/**/*.ts"],
     elements,
     policies,
     entryPoints,
-    tsconfigRootDir: "/app",
+    tsconfigRootDir: root,
   });
   assert.deepEqual(block.settings?.["import/resolver"], {
     typescript: {
       alwaysTryTypes: true,
-      project: "/app/tsconfig.json",
+      project: join(root, "tsconfig.json"),
     },
   });
 });

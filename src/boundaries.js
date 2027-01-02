@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import boundariesPlugin from "eslint-plugin-boundaries";
 
 const ENTITY_KEYS = ["element", "file", "module"];
@@ -85,13 +87,13 @@ function toEntryPointPolicy(policy) {
  * @returns {Record<string, unknown>}
  */
 function importResolverSettings(tsconfigRootDir) {
-  if (tsconfigRootDir === undefined) {
+  if (!tsconfigRootDir) {
     return { typescript: true };
   }
   return {
     typescript: {
       alwaysTryTypes: true,
-      project: `${tsconfigRootDir}/tsconfig.json`,
+      project: join(tsconfigRootDir, "tsconfig.json"),
     },
   };
 }
